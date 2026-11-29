@@ -33,7 +33,7 @@ type Undo
   | NoUndo -- default
 
 
---
+-- Create Outcome
 
 default : Model -> Outcome
 default model =
@@ -60,7 +60,7 @@ with toCmd directives model =
   Outcome model (toCmd model) directives
 
 
---
+-- Transform Outcome
 
 map : (Model -> Model) -> Outcome -> Outcome
 map transform ({model} as out) =

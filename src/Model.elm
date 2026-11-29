@@ -1,4 +1,4 @@
-module Model exposing (Model, Msg(..), BootMode(..), bootstrap, encode, decode, init, map, cmd)
+module Model exposing (Model, Msg(..), bootstrap, encode, decode, init, map, cmd)
 
 import ModelBase exposing (..)
 import SyncModel exposing (SyncModel)
@@ -48,8 +48,8 @@ type alias Model =
 
 {- Creates the initial empty Model when no DB exists.
 -}
-bootstrap : String -> String -> TopicId -> Model
-bootstrap replicaId docId rootTopicId =
+bootstrap : String -> String -> TopicId -> List Id -> Model
+bootstrap replicaId docId rootTopicId idPool =
   { cache = SyncModel.bootstrap
   , docId = docId
   , boxId = BoxId rootTopicId
@@ -64,13 +64,13 @@ bootstrap replicaId docId rootTopicId =
   , search = SearchDef.init
   , icon = IconDef.init
   , selection = SelDef.init
-  , id = IdDef.init
+  , id = (IdDef.init idPool)
   }
 
 
 {- Creates the initial Running model -}
-init : String -> LocalDocState -> Doc SyncModel -> SyncModel -> Model
-init docId docState doc docModel =
+init : String -> LocalDocState -> Doc SyncModel -> SyncModel -> List Id -> Model
+init docId docState doc docModel idPool =
   Model
     docModel
     docId
@@ -86,7 +86,7 @@ init docId docState doc docModel =
     SearchDef.init
     IconDef.init
     SelDef.init
-    IdDef.init
+    (IdDef.init idPool)
 
 
 type Msg
@@ -102,15 +102,9 @@ type Msg
   | Nav NavDef.Msg
   | Id IdDef.Msg
   --
-  | Bootstrap BootMode String (List Id) -- initial URL #hash, initial ID pool
   | Scrolled Point
   | Cancel (Maybe Target)
   | NoOp
-
-
-type BootMode
-  = Local
-  | Server
 
 
 {- State compiled from environment (local DB, URL), for handing over to Elm initialization.

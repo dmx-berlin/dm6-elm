@@ -8,9 +8,9 @@ type alias Model =
   { pool : List Id }
 
 
-init : Model
-init =
-  { pool = [] }
+init : List Id -> Model
+init idPool =
+  { pool = idPool }
 
 
 type Msg

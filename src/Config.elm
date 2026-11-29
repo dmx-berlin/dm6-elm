@@ -11,6 +11,7 @@ rootBoxName = "DM6 Elm"
 version = "0.5"
 date = "Jul 24, 2026"
 
+idLength = 12
 idPoolSize = 20
 idPoolThreshold = 10
 

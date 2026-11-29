@@ -1,4 +1,4 @@
-module Feature.Id exposing (new, requestIds, generateIds, update, fillPool)
+port module Feature.Id exposing (new, requestIds, update, sub)
 
 import Config as C
 import Console
@@ -8,10 +8,28 @@ import Model exposing (Model, Msg(..))
 import ModelBase exposing (..)
 import Outcome exposing (Outcome)
 
-import Random
+
+
+-- PORTS
+
+port idGenerator : (Int, Int) -> Cmd msg -- (poolSize, idLength)
+
+port gotIds : (List Id -> msg) -> Sub msg
 
 
 
+-- SUBSCRIPTIONS
+
+
+sub : Sub Msg
+sub =
+  gotIds (Id << IdDef.GotIds)
+
+
+--
+
+{- Take an ID from the pool.
+-}
 new : Model -> (Id, Model)
 new model =
   case model.id.pool of
@@ -20,31 +38,20 @@ new model =
       let
         _ = Console.logError "Id.new" "ID pool is empty" model.id.pool
       in
-      ("### ERROR", model) -- ### TODO
+      ("### ID ERROR", model) -- ### TODO
 
 
+{- Request fill-up if pool runs short.
+-}
 requestIds : Model -> Cmd Msg
 requestIds model =
   let
     length = List.length model.id.pool
   in
   if length < C.idPoolThreshold then
-    generateIds (C.idPoolSize - length) (Id << IdDef.GotIds)
+    idGenerator (C.idPoolSize - length, C.idLength)
   else
     Cmd.none
-
-
-generateIds : Int -> (List Id -> Msg) -> Cmd Msg
-generateIds count toMsg =
-  Random.generate toMsg (idGenerator count)
-
-
--- TODO: use UUID generator
-idGenerator : Int -> Random.Generator (List Id)
-idGenerator count =
-  Random.int 0 Random.maxInt
-    |> Random.map String.fromInt
-    |> Random.list count
 
 
 

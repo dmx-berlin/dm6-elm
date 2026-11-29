@@ -5,6 +5,12 @@ import ws from './js/ws'
 import zip from './js/zip'
 import { openDB } from 'idb'
 
+// ID generator
+
+const POOL_SIZE = 20    // should correspond with src/Config.elm `idPoolSize`
+const ID_LENGTH = 12    // should correspond with src/Config.elm `idLength`
+const ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_."
+
 // IndexedDB
 
 const dbName = 'dm6-elm'
@@ -22,7 +28,8 @@ store.init(dbPromise)
 const app = Elm.Main.init({
   flags: [
     await launchState(),
-    location.hash
+    location.hash,
+    idGenerator()
   ]
 })
 
@@ -77,7 +84,7 @@ app.ports.outgoing.subscribe(doc => {
   ws.send(doc)
 })
 
-// Model-ready
+// Model-ready ### TODO: revise
 
 app.ports.modelReady.subscribe(docId => {
   ws.init(docId, messageHandler)
@@ -115,3 +122,20 @@ window.addEventListener('hashchange', () => {
 app.ports.setHash.subscribe(function (hash) {
   location.hash = hash    // creates history entries
 })
+
+// Random IDs
+
+app.ports.idGenerator.subscribe(function ([poolSize, idLength]) {
+  app.ports.gotIds.send(
+    idGenerator(poolSize, idLength)
+  )
+})
+
+function idGenerator(poolSize = POOL_SIZE, idLength = ID_LENGTH) {
+  return Array.from({length: poolSize}, () => randomId(idLength))
+}
+
+function randomId(idLength) {
+  const bytes = crypto.getRandomValues(new Uint8Array(idLength))
+  return Array.from(bytes, b => ALPHA[b & 63]).join("")
+}

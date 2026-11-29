@@ -17,7 +17,7 @@ import Feature.Search as Search
 import Feature.Sel as Sel
 import Feature.Text as Text
 import Feature.Tool as Tool
-import Model exposing (Model, Msg(..), BootMode(..))
+import Model exposing (Model, Msg(..))
 import ModelBase exposing (..)
 import Outcome exposing (..)
 import Renderer
@@ -37,7 +37,7 @@ import String exposing (fromInt, fromFloat)
 -- PORTS
 
 
-port modelReady : String -> Cmd msg           -- "docId"
+port modelReady : String -> Cmd msg -- "docId"
 
 port store : (E.Value, E.Value) -> Cmd msg
 
@@ -52,122 +52,182 @@ port onScroll : (Point -> msg) -> Sub msg
 -- MAIN
 
 
-type AppModel
-  = Bootstrapping BootMode
-  | Running Model
-
-
-main : Program (E.Value, String) AppModel Msg
+main : Program (E.Value, String, List Id) Model Msg
 main =
   Browser.document
     { init = init
     , view = view
     , update = update
-    , subscriptions =
-        (\model -> Sub.batch
-          [ Crdt.sub
-          , Text.sub
-          , Nav.sub
-          , onScroll Scrolled
-          ]
+    , subscriptions = always
+        (Sub.batch
+          [Crdt.sub, Text.sub, Nav.sub, Id.sub, onScroll Scrolled]
         )
     }
 
 
-init : (E.Value, String) -> (AppModel, Cmd Msg)
-init (launchState, hash) =
+init : (E.Value, String, List Id) -> (Model, Cmd Msg)
+init (launchState, hash, idPool) =
   let
-    appModel = initModel launchState
-    initCmd =
-      case appModel of
-        Bootstrapping mode ->
-          Id.generateIds C.idPoolSize (Bootstrap mode hash)
-        Running model ->
-          Cmd.batch
-            [ Id.requestIds model
-            , initNav hash model
-            , modelReady model.docId
-            ]
+    errorModel = Model.bootstrap "### ID" "### ID" (TopicId "### ID") [] -- TODO
+    (model, cmd) =
+      case launchState |> D.decodeValue (D.null True) of
+        Ok True ->
+          case idPool of
+            repId :: docId :: rootId :: pool ->
+              let
+                replicaId = "r-" ++ repId
+                documentId = "d-" ++ docId
+                rootTopicId = TopicId rootId
+                _ = Console.info "Main.init" "5️⃣ Bootstrap (no DB exists)"
+                _ = Console.info "Main.init"
+                  {replicaId = replicaId, docId = documentId, rootTopicId = rootId}
+              in
+              bootstrap replicaId documentId rootTopicId pool
+                |> Outcome.withDir (Directives Store NoUndo)
+                |> Outcome.mergeCmd (storeMeta (replicaId, documentId))
+                |> performOutcome
+            _ ->
+              Console.logError "Main.init" "Not enough IDs in Bootstrap message"
+                (errorModel, Cmd.none)
+        _ ->
+          ( initModel launchState idPool
+          , Cmd.none
+          )
   in
-  (appModel, initCmd)
+  ( model
+  , Cmd.batch
+      [ initNav hash model
+      , modelReady model.docId
+      , cmd
+      ]
+  )
 
 
-{- Creates initial AppModel based on passed database content.
-Database content is passed separately: local state and synced state.
+{- Creates initial Model from database content.
+Database content is passed separately: local state and synced state. ### FIXDOC
 -}
-initModel : E.Value -> AppModel
-initModel launchState_ =
-  case launchState_ |> D.decodeValue (D.null True) of
-    Ok True ->
+initModel : E.Value -> List Id -> Model
+initModel launchState idPool =
+  let
+    errorModel = Model.bootstrap "### ID" "### ID" (TopicId "### ID") [] -- TODO
+  in
+  case Model.decode launchState of
+    Ok {replicaId, docId, docState, doc} ->
+      case (replicaId, docState, doc) of
+        (Just replicaId_, Just docState_, Just ops) ->
+          case CrdtDef.decodeDoc ops replicaId_ of
+            Just (doc_, docModel) ->
+              let
+                model = Model.init docId docState_ doc_ docModel idPool
+                bytes = model |> Console.toString |> String.length |> fromInt
+                _ = Console.info "Main.initModel"
+                  ("1️⃣ FromUrl / 4️⃣ FromDB, decoded model: " ++ bytes ++ " bytes")
+              in
+              model
+            _ ->
+              let
+                _ = Console.logError "Main.initModel" "Decoding CRDT document failed" e
+              in
+              errorModel -- decoding failed -> creating local bootstrap model
+        (Just replicaId_, _, _) ->
+          -- ### TODO: case 2️⃣ "Server" - create empty doc, wait for initial server push
+          errorModel
+        (Nothing, _, _) ->
+          errorModel -- case 3️⃣ "ServerBootstrap"
+    Err e ->
       let
-        _ = Console.info "Main.initModel" "5️⃣ Bootstrap (no DB exists)"
+        _ = Console.logError "Main.initModel" "Decoding launchState failed" e
       in
-      Bootstrapping Local
-    _ ->
-      case Model.decode launchState_ of
-        Ok launchState ->
-          case (launchState.replicaId, launchState.doc, launchState.docState) of
-            (Just replicaId, Just ops, Just docState) ->
-              case CrdtDef.decodeDoc ops replicaId of
-                Just (doc, docModel) ->
-                  let
-                    model = Model.init launchState.docId docState doc docModel
-                    bytes = model |> Console.toString |> String.length |> fromInt
-                    _ = Console.info "Main.initModel"
-                      ("1️⃣ FromUrl / 4️⃣ FromDB, decoded model: " ++ bytes ++ " bytes")
-                  in
-                  Running model -- cases 1️⃣ "FromUrl" and 4️⃣ "FromDB"
-                _ ->
-                  let
-                    _ = Console.logError "Main.initModel" "Decoding CRDT document failed" e
-                  in
-                  Bootstrapping Local -- decoding failed -> creating local bootstrap model
-            (Just replicaId, _, _) ->
-              -- ### TODO: case 2️⃣ "Server" - create empty doc, wait for initial server push
-              Bootstrapping Local
-            (Nothing, _, _) ->
-              Bootstrapping Server -- case 3️⃣ "ServerBootstrap"
-        Err e ->
-          let
-            _ = Console.logError "Main.initModel" "Decoding launchState failed" e
-          in
-          Bootstrapping Local -- decoding launchState failed -> creating local bootstrap model
+      errorModel -- decoding launchState failed -> creating local bootstrap model
+
+
+{- Creates initial Model when no database exists.
+-}
+bootstrap : String -> String -> TopicId -> List Id -> Model
+bootstrap replicaId documentId rootTopicId idPool =
+  Model.bootstrap replicaId documentId rootTopicId idPool
+    |> bootstrapContent rootTopicId
+    |> TopicMap.bootstrapContent
+-- Server ->
+--   -- ### TODO: case 3️⃣ "ServerBootstrap" - create empty doc, wait for initial server push
+--   (Bootstrapping Local, Cmd.none)
+
+
+{- Sets up bootstrap CRDT content for newly created DB: root topic, root box, root box ID.
+-}
+bootstrapContent : TopicId -> Model -> Model
+bootstrapContent rootTopicId model =
+  let
+    size = TextSize (Size 0 0) (Size 0 0)
+    rootTopic = Topic rootTopicId Nothing C.rootBoxName size []
+    rootBoxId = BoxId rootTopicId
+  in
+  model
+    |> Crdt.createTopic rootTopic -- low-level call with given ID
+    |> createRootBox rootBoxId
+    |> Crdt.setRootBoxId rootBoxId
+
+
+createRootBox : BoxId -> Model -> Model
+createRootBox boxId model =
+  let
+    (setId, model_) = Id.new model
+    rootBox = Box boxId setId Dict.empty Renderer.default
+  in
+  model_
+    |> Box.createItemSet (ItemSet setId [])
+    |> Box.create rootBox
+
+
+initNav : String -> Model -> Cmd Msg
+initNav hash model =
+  let
+    _ = Console.info "Main.initNav" hash
+  in
+  case Nav.boxIdFromHash hash of
+    Just boxId ->
+      if boxId == model.boxId then
+        Nav.setViewport model
+      else
+        let
+          _ = Console.info "Main.initNav" ("Unexpected boxId hash: " ++ toBoxId boxId ++
+            " -> using boxId from model: " ++ toBoxId model.boxId)
+        in
+        Nav.pushUrl model.boxId
+    Nothing ->
+      Nav.pushUrl model.boxId
 
 
 
 -- VIEW
 
 
-view : AppModel -> Browser.Document Msg
-view appModel =
+view : Model -> Browser.Document Msg
+view model =
   Browser.Document
     "DM6 Elm"
-    ( case appModel of
-        Bootstrapping _ -> []
-        Running model ->
-          [ div
-              ( Events.globalMouseHandler
-                ++ appStyle
-              )
-              [ div
-                  headerStyle
-                  ( [ viewMapTitle model
-                    , viewSpacer
-                    ]
-                    ++ Tool.viewGlobalTools model
-                    ++ Search.viewSearchResult model -- TODO: move to "main" for scroll along?
-                  )
-              , div
-                  ( [ id "main" ]
-                    ++ mainStyle
-                  )
-                  ( [ dispatch.view model.boxId [] model ] -- boxPath = []
-                    ++ Tool.viewMapTools model
-                  )
+    [ div
+        ( Events.globalMouseHandler
+          ++ appStyle
+        )
+        [ div
+            headerStyle
+            ( [ viewMapTitle model
+              , viewSpacer
               ]
-          , viewMeasure model
-          ]
-    )
+              ++ Tool.viewGlobalTools model
+              ++ Search.viewSearchResult model -- TODO: move to "main" for scroll along?
+            )
+        , div
+            ( [ id "main" ]
+              ++ mainStyle
+            )
+            ( [ dispatch.view model.boxId [] model ] -- boxPath = []
+              ++ Tool.viewMapTools model
+            )
+        ]
+    , viewMeasure model
+    ]
 
 
 appStyle : Attrs Msg
@@ -257,151 +317,45 @@ measureStyle =
 -- UPDATE
 
 
-update : Msg -> AppModel -> (AppModel, Cmd Msg)
-update msg appModel =
+update : Msg -> Model -> (Model, Cmd Msg)
+update msg model =
   let
     _ =
       case msg of
         Mouse (MouseDef.Move _) -> msg
         _ -> Console.infoGroup msg
   in
-  case appModel of
-    Bootstrapping _ -> bootstrap msg
-    Running model ->
-      let
-        env = Env model dispatch
-        outcome =
-          case msg of
-            -- box renderers
-            TopicMap msg_ -> TMC.update msg_ env
-            -- feature modules
-            Crdt msg_ -> Crdt.update msg_ env
-            Tool msg_ -> Tool.update msg_ env
-            Text msg_ -> Text.update msg_ env
-            Mouse msg_ -> Mouse.update msg_ env
-            Search msg_ -> Search.update msg_ env
-            Icon msg_ -> Icon.update msg_ env
-            Nav msg_ -> Nav.update msg_ env
-            Id msg_ -> Id.update msg_ env
-            --
-            Bootstrap mode hash ids ->
-              let
-                _ = Console.logError "Main.update"
-                  "Received Bootstrap message while not in Bootstrapping state" "-> ignore"
-              in
-              env
-                |> Env.outcome
-            Scrolled pos ->
-              env
-                |> Env.map (setScroll pos)
-                |> Env.outcomeDir (Directives Store NoUndo)
-            Cancel maybeTarget ->
-              env
-                |> cancelUI maybeTarget
-            NoOp ->
-              env
-                |> Env.outcome
-      in
-      outcome
-        |> Outcome.mergeCmd (Id.requestIds outcome.model)
-        |> performOutcomeWith model
-        |> running
-
-
-{- Handles the Bootstrap message: creates bootstrap content and transitions AppModel from
-Bootstrapping to Running.
--}
-bootstrap : Msg -> (AppModel, Cmd Msg)
-bootstrap msg =
-  case msg of
-    Bootstrap mode hash ids ->
-      case mode of
-        Local ->
-          case ids of
-            repId :: docId :: rootId :: pool ->
-              let
-                replicaId = "r-" ++ repId
-                documentId = "d-" ++ docId
-                rootTopicId = TopicId rootId
-                _ = Console.info "Main.bootstrap"
-                  {replicaId = replicaId, docId = documentId, rootTopicId = rootId}
-              in
-              Model.bootstrap replicaId documentId rootTopicId
-                |> Id.fillPool pool
-                |> bootstrapContent rootTopicId
-                |> TopicMap.bootstrapContent
-                |> Outcome.with (initNav hash) (Directives Store NoUndo)
-                |> Outcome.mergeCmd (storeMeta (replicaId, documentId))
-                |> performOutcome 
-                |> runningWith (modelReady documentId)
-            _ ->
-              Console.logError "Main.bootstrap" "Not enough IDs in Bootstrap message"
-                (Bootstrapping Local, Cmd.none)
-        Server ->
-          -- ### TODO: case 3️⃣ "ServerBootstrap" - create empty doc, wait for initial server push
-          (Bootstrapping Local, Cmd.none)
-    _ ->
-      Console.logError "Main.bootstrap"
-        "Received other than Bootstrap message while in Bootstrapping state"
-        (Bootstrapping Local, Cmd.none)
-
-
-{- Sets up bootstrap CRDT content for newly created DB: root topic, root box, root box ID.
--}
-bootstrapContent : TopicId -> Model -> Model
-bootstrapContent rootTopicId model =
   let
-    size = TextSize (Size 0 0) (Size 0 0)
-    rootTopic = Topic rootTopicId Nothing C.rootBoxName size []
-    rootBoxId = BoxId rootTopicId
+    env = Env model dispatch
+    outcome =
+      case msg of
+        -- box renderers
+        TopicMap msg_ -> TMC.update msg_ env
+        -- feature modules
+        Crdt msg_ -> Crdt.update msg_ env
+        Tool msg_ -> Tool.update msg_ env
+        Text msg_ -> Text.update msg_ env
+        Mouse msg_ -> Mouse.update msg_ env
+        Search msg_ -> Search.update msg_ env
+        Icon msg_ -> Icon.update msg_ env
+        Nav msg_ -> Nav.update msg_ env
+        Id msg_ -> Id.update msg_ env
+        --
+        Scrolled pos ->
+          env
+            |> Env.map (setScroll pos)
+            |> Env.outcomeDir (Directives Store NoUndo)
+        Cancel maybeTarget ->
+          env
+            |> cancelUI maybeTarget
+        NoOp ->
+          env
+            |> Env.outcome
   in
-  model
-    |> Crdt.createTopic rootTopic -- low-level call with given ID
-    |> createRootBox rootBoxId
-    |> Crdt.setRootBoxId rootBoxId
+  outcome
+    |> Outcome.mergeCmd (Id.requestIds outcome.model)
+    |> performOutcomeWith model
 
-
-createRootBox : BoxId -> Model -> Model
-createRootBox boxId model =
-  let
-    (setId, model_) = Id.new model
-    rootBox = Box boxId setId Dict.empty Renderer.default
-  in
-  model_
-    |> Box.createItemSet (ItemSet setId [])
-    |> Box.create rootBox
-
-
-initNav : String -> Model -> Cmd Msg
-initNav hash model =
-  let
-    _ = Console.info "Main.initNav" hash
-  in
-  case Nav.boxIdFromHash hash of
-    Just boxId ->
-      if boxId == model.boxId then
-        Nav.setViewport model
-      else
-        let
-          _ = Console.info "Main.initNav" ("Unexpected boxId hash: " ++ toBoxId boxId ++
-            " -> using boxId from model: " ++ toBoxId model.boxId)
-        in
-        Nav.pushUrl model.boxId
-    Nothing ->
-      Nav.pushUrl model.boxId
-
-
-running : (Model, Cmd Msg) -> (AppModel, Cmd Msg)
-running (model, cmd) =
-  (Running model, cmd)
-
-
-runningWith : Cmd Msg -> (Model, Cmd Msg) -> (AppModel, Cmd Msg)
-runningWith cmd_ (model, cmd) =
-  (Running model, Cmd.batch [cmd, cmd_])
-
-
---
 
 {- Perform the directives described in an outcome.
 Only used for bootstrap when there is no previous model (no undo possible).
