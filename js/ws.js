@@ -8,8 +8,12 @@ const URL = `ws://${HOST}:${PORT}`
 const HEARTBEAT_INTERVAL = 25 * 1000     // 25s
 const DEV = true
 
+let resolve
+const ready = new Promise((_resolve, reject) => {
+  resolve = _resolve
+})
+
 let ws
-let ready
 let docId
 let messageHandler
 let heartbeatTimer
@@ -18,7 +22,7 @@ function init(_docId, _messageHandler) {
   docId = _docId
   messageHandler = _messageHandler
   document.addEventListener('visibilitychange', onVisibilityChange)
-  ready = connect()
+  connect()
 }
 
 /**
@@ -38,34 +42,32 @@ function onVisibilityChange() {
     // mobile browsers often kill background sockets anyway
     close()
   } else {
-    ready = connect()
+    connect()
   }
 }
 
 function connect() {
-  return new Promise((resolve, reject) => {
-    const params = new URLSearchParams({docId})
-    const url = `${URL}?${params}`
-    DEV && console.log('🔸 ws.connect', url)
-    ws = new WebSocket(url)
-    ws.onopen = e => {
-      DEV && console.log('🔸 ws.onopen')
-      resolve()
-      startHeartbeat()
-    }
-    ws.onmessage = e => {
-      const message = JSON.parse(e.data)
-      DEV && console.log('🔸 ws.onmessage', message)
-      messageHandler(message)
-    }
-    ws.onclose = e => {
-      DEV && console.log('🔸 ws.onclose, reason:', e.reason)
-      cleanup()
-    }
-    ws.onerror = e => {
-      DEV && console.warn('🔸 ws.onerror', e)
-    }
-  })
+  const params = new URLSearchParams({docId})
+  const url = `${URL}?${params}`
+  DEV && console.log('🔸 ws.connect', url)
+  ws = new WebSocket(url)
+  ws.onopen = e => {
+    DEV && console.log('🔸 ws.onopen')
+    resolve()
+    startHeartbeat()
+  }
+  ws.onmessage = e => {
+    const message = JSON.parse(e.data)
+    DEV && console.log('🔸 ws.onmessage', message)
+    messageHandler(message)
+  }
+  ws.onclose = e => {
+    DEV && console.log('🔸 ws.onclose, reason:', e.reason)
+    cleanup()
+  }
+  ws.onerror = e => {
+    DEV && console.warn('🔸 ws.onerror', e)
+  }
 }
 
 function startHeartbeat() {
