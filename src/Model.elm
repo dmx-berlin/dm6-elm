@@ -1,4 +1,4 @@
-module Model exposing (Model, Msg(..), bootstrap, encode, decode, init, map, cmd)
+module Model exposing (Model, Msg(..), LaunchState, bootstrap, encode, decode, init, map, cmd)
 
 import ModelBase exposing (..)
 import SyncModel exposing (SyncModel)
@@ -108,11 +108,10 @@ type Msg
 
 
 {- State compiled from environment (local DB, URL), for handing over to Elm initialization.
-Not created for `Bootstrap` (no local DB, no URL parameters).
 -}
 type alias LaunchState =
-  { replicaId : Maybe String        -- Not available for `ServerBootstrap`
-  , docId : String
+  { replicaId : String
+  , docId : Maybe String            -- Not available for `Bootstrap`
   , docState : Maybe LocalDocState  -- Not available for `Server` and `ServerBootstrap`
   , doc : Maybe E.Value             -- Not available for `Server` and `ServerBootstrap`
   }
@@ -145,8 +144,8 @@ decode launchState =
   let
     launchStateDecoder =
       D.map4 LaunchState
-        (D.field "replicaId" (D.nullable D.string))
-        (D.field "docId" D.string)
+        (D.field "replicaId" D.string)
+        (D.field "docId" (D.nullable D.string))
         (D.field "docState" (D.nullable docStateDecoder))
         (D.field "doc" (D.nullable D.value))
 

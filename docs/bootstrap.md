@@ -70,8 +70,9 @@ URL w/o docId
 4️⃣ FromDB            replicaId   docId   boxId   tool   ops
 1️⃣ FromUrl           replicaId   docId   boxId   tool   ops     # -> store docId
 2️⃣ Server            replicaId   docId   *       *      -       # ops initial server push
-3️⃣ ServerBootstrap   -           docId   *       *      -       # ops initial server push
-5️⃣ Bootstrap         -           -       -       -      -       # ops default document
+5️⃣ Bootstrap         replicaId   -       -       -      -       # ops default document
+
+obsolete:
+3️⃣ ServerBootstrap   replicaId   docId   *       *      -       # ops initial server push
 
                                  * could initialize boxId/tool from query params
-

@@ -7,8 +7,8 @@ import { openDB } from 'idb'
 
 // ID generator
 
+const ID_LENGTH = 12
 const POOL_SIZE = 20    // should correspond with src/Config.elm `idPoolSize`
-const ID_LENGTH = 12    // should correspond with src/Config.elm `idLength`
 const ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_."
 
 // IndexedDB
@@ -36,17 +36,17 @@ const app = Elm.Main.init({
 image.init(app, dbPromise)
 zip.init(app)
 
-// returns LaunchState or null
 async function launchState() {
   const docIdFromUrl = getDocId(location.hash)
-  const docIdFromDB = await store.getLocal('lastDocId')
-  if (!docIdFromUrl && !docIdFromDB) {
-    return null
-  }
+  const docIdFromDB = await store.getLocal('last-doc-id')
 
-  const replicaId = await store.getLocal('replicaId')   // FIXME: create per browsing context
-  const docId = docIdFromUrl || docIdFromDB
-  const docState = await store.getLocal(docId)
+  let replicaId = sessionStorage.getItem('replica-id')
+  if (!replicaId) {
+    replicaId = 'r-' + randomId()
+    sessionStorage.setItem('replica-id', replicaId)
+  }
+  const docId = docIdFromUrl || docIdFromDB     // may be null
+  const docState = docId ? await store.getLocal(docId) : null
   const doc = docState ? await store.getDoc(docId) : null
 
   return {
@@ -71,8 +71,8 @@ app.ports.store.subscribe(([doc, local]) => {
   store.put(doc, local)
 })
 
-app.ports.storeMeta.subscribe(([replicaId, docId]) => {
-  store.putMeta(replicaId, docId)
+app.ports.storeMeta.subscribe(docId => {
+  store.putMeta(docId)
 })
 
 // Sync
@@ -119,23 +119,23 @@ window.addEventListener('hashchange', () => {
   app.ports.onHashChange.send(location.hash)
 })
 
-app.ports.setHash.subscribe(function (hash) {
+app.ports.setHash.subscribe(hash => {
   location.hash = hash    // creates history entries
 })
 
 // Random IDs
 
-app.ports.idGenerator.subscribe(function ([poolSize, idLength]) {
+app.ports.idGenerator.subscribe(idCount => {
   app.ports.gotIds.send(
-    idGenerator(poolSize, idLength)
+    idGenerator(idCount)
   )
 })
 
-function idGenerator(poolSize = POOL_SIZE, idLength = ID_LENGTH) {
-  return Array.from({length: poolSize}, () => randomId(idLength))
+function idGenerator(idCount = POOL_SIZE) {
+  return Array.from({length: idCount}, randomId)
 }
 
-function randomId(idLength) {
-  const bytes = crypto.getRandomValues(new Uint8Array(idLength))
+function randomId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH))
   return Array.from(bytes, b => ALPHA[b & 63]).join("")
 }

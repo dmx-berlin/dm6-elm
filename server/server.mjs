@@ -70,7 +70,7 @@ function broadcastExcept(sender, docId, payload) {
       p++
     }
   }
-  console.log(`🔸 Sent to ${p} peers`)
+  console.log(`🔸 Sent to ${p}/${wss.clients.size} peers`)
 }
 
 function getDocId(socket) {
@@ -78,7 +78,7 @@ function getDocId(socket) {
   if (!docId) {
     throw '❌ No "docId" in socket'
   }
-  docId
+  return docId
 }
 
 /*  */

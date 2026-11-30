@@ -38,7 +38,7 @@ async function getDoc(id) {
 }
 
 async function put(doc, local) {
-  console.log('🔸 store.put', local, doc)
+  console.log('🔸 store.put', doc, local)
   const db = await dbPromise
   //
   // store local state
@@ -50,15 +50,17 @@ async function put(doc, local) {
   //
   // store doc
   const tx = db.transaction(opsStore, 'readwrite')
-  doc.ops.forEach(op => tx.store.add(op, [local.docId, op.id[0], op.id[1]]))
+  doc.ops.forEach(op => {
+    const key = [local.docId, op.id[0], op.id[1]]
+    tx.store.put(op, key)     // use `put` (instead `add`) for idempotent persistence
+  })
   return tx.done
 }
 
-async function putMeta(replicaId, docId) {
-  console.log('🔸 store.putMeta', replicaId, docId)
+async function putMeta(docId) {
+  console.log('🔸 store.putMeta', docId)
   const db = await dbPromise
-  db.put(localStore, replicaId, 'replicaId')
-  db.put(localStore, docId, 'lastDocId')
+  db.put(localStore, docId, 'last-doc-id')
 }
 
 async function clear() {

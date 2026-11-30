@@ -17,7 +17,7 @@ import Feature.Search as Search
 import Feature.Sel as Sel
 import Feature.Text as Text
 import Feature.Tool as Tool
-import Model exposing (Model, Msg(..))
+import Model exposing (Model, Msg(..), LaunchState)
 import ModelBase exposing (..)
 import Outcome exposing (..)
 import Renderer
@@ -41,7 +41,7 @@ port modelReady : String -> Cmd msg -- "docId"
 
 port store : (E.Value, E.Value) -> Cmd msg
 
-port storeMeta : (String, String) -> Cmd msg
+port storeMeta : String -> Cmd msg -- "docId"
 
 port outgoing : E.Value -> Cmd msg
 
@@ -59,40 +59,30 @@ main =
     , view = view
     , update = update
     , subscriptions = always
-        (Sub.batch
-          [Crdt.sub, Text.sub, Nav.sub, Id.sub, onScroll Scrolled]
+        ( Sub.batch
+            [ Crdt.sub, Text.sub, Nav.sub, Id.sub
+            , onScroll Scrolled
+            ]
         )
     }
 
 
 init : (E.Value, String, List Id) -> (Model, Cmd Msg)
-init (launchState, hash, idPool) =
+init (launchState_, hash, idPool) =
   let
-    errorModel = Model.bootstrap "### ID" "### ID" (TopicId "### ID") [] -- TODO
     (model, cmd) =
-      case launchState |> D.decodeValue (D.null True) of
-        Ok True ->
-          case idPool of
-            repId :: docId :: rootId :: pool ->
-              let
-                replicaId = "r-" ++ repId
-                documentId = "d-" ++ docId
-                rootTopicId = TopicId rootId
-                _ = Console.info "Main.init" "5️⃣ Bootstrap (no DB exists)"
-                _ = Console.info "Main.init"
-                  {replicaId = replicaId, docId = documentId, rootTopicId = rootId}
-              in
-              bootstrap replicaId documentId rootTopicId pool
-                |> Outcome.withDir (Directives Store NoUndo)
-                |> Outcome.mergeCmd (storeMeta (replicaId, documentId))
-                |> performOutcome
-            _ ->
-              Console.logError "Main.init" "Not enough IDs in Bootstrap message"
-                (errorModel, Cmd.none)
-        _ ->
-          ( initModel launchState idPool
-          , Cmd.none
-          )
+      case Model.decode launchState_ of
+        Ok launchState ->
+          case launchState.docId of
+            Just _ -> -- 1️⃣ FromUrl / 4️⃣ FromDB
+              (initModel launchState idPool, Cmd.none)
+            Nothing -> -- 5️⃣ Bootstrap (no DB exists)
+              bootstrap launchState idPool
+        Err e ->
+          let
+            _ = Console.logError "Main.init" "Decoding launchState failed" e
+          in
+          (errorModel, Cmd.none) -- decoding launchState failed -> creating bootstrap model ###
   in
   ( model
   , Cmd.batch
@@ -106,45 +96,55 @@ init (launchState, hash, idPool) =
 {- Creates initial Model from database content.
 Database content is passed separately: local state and synced state. ### FIXDOC
 -}
-initModel : E.Value -> List Id -> Model
-initModel launchState idPool =
-  let
-    errorModel = Model.bootstrap "### ID" "### ID" (TopicId "### ID") [] -- TODO
-  in
-  case Model.decode launchState of
-    Ok {replicaId, docId, docState, doc} ->
-      case (replicaId, docState, doc) of
-        (Just replicaId_, Just docState_, Just ops) ->
-          case CrdtDef.decodeDoc ops replicaId_ of
-            Just (doc_, docModel) ->
-              let
-                model = Model.init docId docState_ doc_ docModel idPool
-                bytes = model |> Console.toString |> String.length |> fromInt
-                _ = Console.info "Main.initModel"
-                  ("1️⃣ FromUrl / 4️⃣ FromDB, decoded model: " ++ bytes ++ " bytes")
-              in
-              model
-            _ ->
-              let
-                _ = Console.logError "Main.initModel" "Decoding CRDT document failed" e
-              in
-              errorModel -- decoding failed -> creating local bootstrap model
-        (Just replicaId_, _, _) ->
-          -- ### TODO: case 2️⃣ "Server" - create empty doc, wait for initial server push
-          errorModel
-        (Nothing, _, _) ->
-          errorModel -- case 3️⃣ "ServerBootstrap"
-    Err e ->
+initModel : LaunchState -> List Id -> Model
+initModel {replicaId, docId, docState, doc} idPool =
+  case (docId, docState, doc) of
+    (Just docId_, Just docState_, Just ops) ->
+      case CrdtDef.decodeDoc ops replicaId of
+        Just (doc_, docModel) ->
+          let
+            model = Model.init docId_ docState_ doc_ docModel idPool
+            bytes = model |> Console.toString |> String.length |> fromInt
+            _ = Console.info "Main.initModel"
+              ("1️⃣ FromUrl / 4️⃣ FromDB, decoded model: " ++ bytes ++ " bytes")
+          in
+          model
+        _ ->
+          let
+            _ = Console.logError "Main.initModel" "Decoding CRDT document failed" e
+          in
+          errorModel -- decoding failed -> creating local bootstrap model
+    _ ->
+      -- ### TODO: case 2️⃣ "Server" - create empty doc, wait for initial server push
+      errorModel
+
+
+bootstrap : LaunchState -> List Id -> (Model, Cmd Msg)
+bootstrap launchState idPool =
+  case idPool of
+    docId :: rootId :: pool ->
       let
-        _ = Console.logError "Main.initModel" "Decoding launchState failed" e
+        replicaId = launchState.replicaId
+        documentId = "d-" ++ docId
+        rootTopicId = TopicId rootId
+        _ = Console.info "Main.bootstrap" "5️⃣ Bootstrap (no DB exists)"
+        _ = Console.info "Main.bootstrap"
+          {replicaId = replicaId, docId = documentId, rootTopicId = rootId}
       in
-      errorModel -- decoding launchState failed -> creating local bootstrap model
+      bootstrapModel replicaId documentId rootTopicId pool
+        |> Outcome.withDir (Directives Store NoUndo)
+        |> Outcome.mergeCmd (storeMeta documentId)
+        |> performOutcome
+    _ ->
+      Console.logError "Main.bootstrap" "Not enough IDs available"
+        (errorModel, Cmd.none)
 
 
-{- Creates initial Model when no database exists.
+{- Create initial Model when no database exists.
+Populate it with default content, that is root topic/box + renderer specific model.
 -}
-bootstrap : String -> String -> TopicId -> List Id -> Model
-bootstrap replicaId documentId rootTopicId idPool =
+bootstrapModel : String -> String -> TopicId -> List Id -> Model
+bootstrapModel replicaId documentId rootTopicId idPool =
   Model.bootstrap replicaId documentId rootTopicId idPool
     |> bootstrapContent rootTopicId
     |> TopicMap.bootstrapContent
@@ -196,6 +196,11 @@ initNav hash model =
         Nav.pushUrl model.boxId
     Nothing ->
       Nav.pushUrl model.boxId
+
+
+errorModel : Model
+errorModel =
+  Model.bootstrap "### ID" "### ID" (TopicId "### ID") [] -- TODO
 
 
 

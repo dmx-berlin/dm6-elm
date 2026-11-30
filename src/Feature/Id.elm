@@ -12,7 +12,7 @@ import Outcome exposing (Outcome)
 
 -- PORTS
 
-port idGenerator : (Int, Int) -> Cmd msg -- (poolSize, idLength)
+port idGenerator : Int -> Cmd msg -- "idCount"
 
 port gotIds : (List Id -> msg) -> Sub msg
 
@@ -49,7 +49,7 @@ requestIds model =
     length = List.length model.id.pool
   in
   if length < C.idPoolThreshold then
-    idGenerator (C.idPoolSize - length, C.idLength)
+    idGenerator (C.idPoolSize - length)
   else
     Cmd.none
 
