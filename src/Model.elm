@@ -1,4 +1,5 @@
-module Model exposing (Model, Msg(..), LaunchState, bootstrap, encode, decode, init, map, cmd)
+module Model exposing (Model, Msg(..), LaunchState, LocalDocState, bootstrap, encode, decode,
+  init, map, cmd)
 
 import ModelBase exposing (..)
 import SyncModel exposing (SyncModel)
