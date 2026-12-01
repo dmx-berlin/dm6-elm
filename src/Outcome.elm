@@ -33,7 +33,7 @@ type Undo
   | NoUndo -- default
 
 
--- Create Outcome
+-- Construct Outcome
 
 default : Model -> Outcome
 default model =

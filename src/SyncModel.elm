@@ -24,12 +24,12 @@ type alias SyncModel =
   }
 
 
-bootstrap : SyncModel
-bootstrap =
+bootstrap : BoxId -> SyncModel
+bootstrap rootBoxId =
   { topics = Dict.empty
   , assocs = Dict.empty
   , boxes = Dict.empty
-  , rootBoxId = BoxId (TopicId "") -- Set while cache materialization (Main.bootstrapContent)
+  , rootBoxId = rootBoxId
   , itemSets = Dict.empty
   -- box renderers
   , topicMap = TopicMapDef.initSync

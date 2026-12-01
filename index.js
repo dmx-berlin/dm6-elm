@@ -75,6 +75,12 @@ app.ports.storeMeta.subscribe(docId => {
   store.putMeta(docId)
 })
 
+// WebSocket
+
+app.ports.initWebsocket.subscribe(docId => {
+  ws.init(docId, messageHandler)
+})
+
 // Sync
 
 app.ports.outgoing.subscribe(doc => {
@@ -86,8 +92,7 @@ app.ports.outgoing.subscribe(doc => {
 
 // Model-ready ### TODO: revise
 
-app.ports.modelReady.subscribe(docId => {
-  ws.init(docId, messageHandler)
+app.ports.modelReady.subscribe(() => {
   requestAnimationFrame(registerScrollHandler)
 })
 

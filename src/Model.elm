@@ -1,5 +1,5 @@
 module Model exposing (Model, Msg(..), LaunchState, LocalDocState, bootstrap, encode, decode,
-  init, map, cmd)
+  init, cmd, with, map)
 
 import ModelBase exposing (..)
 import SyncModel exposing (SyncModel)
@@ -49,11 +49,11 @@ type alias Model =
 
 {- Creates the initial empty Model when no DB exists.
 -}
-bootstrap : String -> String -> TopicId -> List Id -> Model
-bootstrap replicaId docId rootTopicId idPool =
-  { cache = SyncModel.bootstrap
+bootstrap : String -> String -> BoxId -> List Id -> Model
+bootstrap replicaId docId rootBoxId idPool =
+  { cache = SyncModel.bootstrap rootBoxId
   , docId = docId
-  , boxId = BoxId rootTopicId
+  , boxId = rootBoxId
   -- box renderers
   , topicMap = TopicMapDef.init
   , topicList = TopicListDef.init
@@ -65,7 +65,7 @@ bootstrap replicaId docId rootTopicId idPool =
   , search = SearchDef.init
   , icon = IconDef.init
   , selection = SelDef.init
-  , id = (IdDef.init idPool)
+  , id = IdDef.init idPool
   }
 
 
@@ -160,15 +160,20 @@ decode launchState =
     |> D.decodeValue launchStateDecoder
 
 
-
--- Model-Cmd tuple
-
-
-map : (Model -> Model) -> (Model, Cmd Msg) -> (Model, Cmd Msg)
-map transform (model, cmd_) =
-  (transform model, cmd_)
-
+-- Construct Model-Cmd tuple
 
 cmd : Cmd Msg -> Model -> (Model, Cmd Msg)
 cmd cmd_ model =
   (model, cmd_)
+
+
+with : (Model -> Cmd Msg) -> Model -> (Model, Cmd Msg)
+with toCmd model =
+  (model, toCmd model)
+
+
+-- Transform Model-Cmd tuple
+
+map : (Model -> a) -> (Model, Cmd Msg) -> (a, Cmd Msg)
+map transform (model, cmd_) =
+  (transform model, cmd_)
