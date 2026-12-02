@@ -47,6 +47,12 @@ init doc =
   }
 
 
+
+-- DOC CONSTRUCTION
+
+
+{- Creates new Doc from given ops and returns it, along with its materialzed form.
+-}
 decodeDoc : E.Value -> String -> Maybe (Doc SyncModel, SyncModel)
 decodeDoc ops replicaId =
   (initDoc replicaId)

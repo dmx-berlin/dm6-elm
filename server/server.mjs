@@ -29,14 +29,18 @@ const HOST = '127.0.0.1'
 const server = createServer()
 const wss = new WebSocketServer({server})
 
-wss.on('connection', (socket, request) => {
+wss.on('connection', async (socket, request) => {
   const docId = new URL(request.url, 'http://localhost').searchParams.get('docId')
   console.log(`🔸 Peer connected (${wss.clients.size} total)`, docId)
 
-  socket.docId = docId              // associate socket with document
+  socket.docId = docId                // associate socket with document
+
+  // initial full document push
+  const doc = await getDoc(docId)
+  socket.send(JSON.stringify(doc))    // payload is String (not Buffer), force TEXT not required
 
   socket.on('message', data => {
-    const env = JSON.parse(data)    // "envelope"
+    const env = JSON.parse(data)      // "envelope"
     console.log('incoming <-', env)
     if (env.kind === 'ops') {
       store(docId, env.ops)
@@ -44,7 +48,7 @@ wss.on('connection', (socket, request) => {
     } else if (env.kind === 'ping') {
       // no-op
     } else {
-      throw `❌ incoming message is invalid (kind="${env.kind}")`
+      throw `❌ Invalid incoming message (kind="${env.kind}")`
     }
   })
 
@@ -59,14 +63,14 @@ server.listen(PORT, HOST, () => {
 
 function broadcastExcept(sender, docId, payload) {
   let p = 0
-  for (const client of wss.clients) {
-    if (client !== sender && getDocId(client) === docId && client.readyState === client.OPEN) {
+  for (const socket of wss.clients) {
+    if (socket !== sender && getDocId(socket) === docId && socket.readyState === socket.OPEN) {
       // Force a TEXT frame. The `ws` library picks the frame type from the
       // value: a Buffer (what the `message` event gives us) would go out as a
       // BINARY frame, which the browser then delivers as a Blob — and our
       // JSON-only protocol chokes on `JSON.parse("[object Blob]")`. Sending a
       // string makes it a text frame, delivered to the browser as a string.
-      client.send(payload, {binary: false})
+      socket.send(payload, {binary: false})
       p++
     }
   }
@@ -81,7 +85,21 @@ function getDocId(socket) {
   return docId
 }
 
-/*  */
+/* DB */
+
+async function getDoc(docId) {
+  const range = IDBKeyRange.bound(
+    [docId],        // Our key format: ["docId", seqNr, "replicaId"]. In IndexedDB key order
+    [docId, []]     // numbers are lower than arrays, so every seqNr is lower than [].
+  )
+  const db = await dbPromise
+  const doc = {
+    kind: 'doc',    // for document bootstrapping a dedicated payload kind is needed
+    ops: await db.getAll(opsStore, range)
+  }
+  console.log('🔸 Fetching document %s (%d ops)', docId, doc.ops.length)
+  return doc
+}
 
 async function store(docId, ops) {
   console.log('🔸 Storing %d ops', ops.length)

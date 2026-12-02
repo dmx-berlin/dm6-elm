@@ -26,14 +26,14 @@ async function getLocal(key) {
 async function getDoc(id) {
   const range = IDBKeyRange.bound(
     [id],       // Our key format: ["docId", seqNr, "replicaId"]. In IndexedDB key order
-    [id, []]    // numbers are lower then than arrays, so every seqNr is lower than [].
+    [id, []]    // numbers are lower than arrays, so every seqNr is lower than [].
   )
   const db = await dbPromise
   const doc = {
     kind: 'ops',
     ops: await db.getAll(opsStore, range)
   }
-  console.log('🔸 store.getDoc', doc)
+  console.log('🔸 store.getDoc', id, doc)
   return doc
 }
 

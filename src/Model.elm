@@ -36,6 +36,7 @@ type alias Model =
   , topicMap : TopicMapDef.Model
   , topicList : TopicListDef.Model
   -- feature modules
+  , id : IdDef.Model
   , crdt : CrdtDef.Model
   , tool : ToolDef.Model
   , text : TextDef.Model
@@ -43,7 +44,6 @@ type alias Model =
   , search : SearchDef.Model
   , icon : IconDef.Model
   , selection : SelDef.Model
-  , id : IdDef.Model
   }
 
 
@@ -58,6 +58,7 @@ bootstrap replicaId docId rootBoxId idPool =
   , topicMap = TopicMapDef.init
   , topicList = TopicListDef.init
   -- feature modules
+  , id = IdDef.init idPool
   , crdt = CrdtDef.bootstrap replicaId
   , tool = ToolDef.init
   , text = TextDef.init
@@ -65,7 +66,6 @@ bootstrap replicaId docId rootBoxId idPool =
   , search = SearchDef.init
   , icon = IconDef.init
   , selection = SelDef.init
-  , id = IdDef.init idPool
   }
 
 
@@ -80,6 +80,7 @@ init docId docState doc docModel idPool =
     TopicMapDef.init
     TopicListDef.init
     -- feature modules
+    (IdDef.init idPool)
     (CrdtDef.init doc)
     docState.tool
     TextDef.init
@@ -87,7 +88,6 @@ init docId docState doc docModel idPool =
     SearchDef.init
     IconDef.init
     SelDef.init
-    (IdDef.init idPool)
 
 
 type Msg
@@ -103,6 +103,7 @@ type Msg
   | Nav NavDef.Msg
   | Id IdDef.Msg
   --
+  | GotDocument E.Value
   | Scrolled Point
   | Cancel (Maybe Target)
   | NoOp

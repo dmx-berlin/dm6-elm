@@ -99,8 +99,11 @@ app.ports.modelReady.subscribe(() => {
 function messageHandler(env) {
   if (env.kind === 'ops') {
     app.ports.incoming.send(env)
+  } else if (env.kind === 'doc') {
+    env.kind = 'ops'
+    app.ports.incomingDoc.send(env)
   } else {
-    throw `❌ incoming message: invalid envelope (kind="${env.kind}")`
+    throw `❌ Invalid incoming message (kind="${env.kind}")`
   }
 }
 

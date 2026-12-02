@@ -17,6 +17,7 @@ import Feature.Search as Search
 import Feature.Sel as Sel
 import Feature.Text as Text
 import Feature.Tool as Tool
+import Feature.ToolDef as ToolDef
 import Model exposing (Model, Msg(..), LaunchState, LocalDocState)
 import ModelBase exposing (..)
 import Outcome exposing (..)
@@ -47,6 +48,11 @@ port storeMeta : String -> Cmd msg -- "docId"
 
 port outgoing : E.Value -> Cmd msg
 
+
+-- incoming
+
+port incomingDoc : (E.Value -> msg) -> Sub msg
+
 port onScroll : (Point -> msg) -> Sub msg
 
 
@@ -54,12 +60,13 @@ port onScroll : (Point -> msg) -> Sub msg
 -- MAIN
 
 
-type AppModel
-  = Bootstrap
+type AppState
+  = Fetching String String (List Id) -- replicaId docId idPool
   | Running Model
+  | Error String -- message
 
 
-main : Program (E.Value, String, List Id) AppModel Msg
+main : Program (E.Value, String, List Id) AppState Msg
 main =
   Browser.document
     { init = init
@@ -68,24 +75,34 @@ main =
     , subscriptions = always
         ( Sub.batch
             [ Crdt.sub, Text.sub, Nav.sub, Id.sub
+            , incomingDoc GotDocument
             , onScroll Scrolled
             ]
         )
     }
 
 
-init : (E.Value, String, List Id) -> (AppModel, Cmd Msg)
+init : (E.Value, String, List Id) -> (AppState, Cmd Msg)
 init (launchState, hash, idPool) =
   case Model.decode launchState of
     Ok {replicaId, docId, docState, doc} ->
       case (docId, docState, doc) of
-        (Just docId_, Just docState_, Just ops) -> -- 1️⃣ FromUrl / 4️⃣ FromDB
+        (Just docId_, Just docState_, Just ops) ->
+          let
+            _ = Console.info "Main.init" "1️⃣ FromUrl / 4️⃣ FromDB"
+          in
           initModel replicaId docId_ docState_ ops idPool
             |> Model.with (modelCmd hash)
             |> Model.map Running
-        (Just docId_, Nothing, Nothing) ->         -- 2️⃣ Server
-          serverModel replicaId docId_ idPool
-        (Nothing, _, _) ->                         -- 5️⃣ Bootstrap (no DB exists)
+        (Just docId_, Nothing, Nothing) ->
+          let
+            _ = Console.info "Main.init" "2️⃣ Fetch unknown doc from server"
+          in
+          (Fetching replicaId docId_ idPool, initWebsocket docId_)
+        (Nothing, _, _) ->
+          let
+            _ = Console.info "Main.init" "5️⃣ Create local empty doc"
+          in
           bootstrapModel replicaId idPool
             |> bootstrapCmd hash
             |> Model.map Running
@@ -93,12 +110,12 @@ init (launchState, hash, idPool) =
           let
             _ = Console.logError "Main.init" "Unexpected LaunchState" (docId, docState, doc)
           in
-          (Bootstrap, Cmd.none) -- stay in bootstrap
+          (Error "Unexpected LaunchState", Cmd.none)
     Err e ->
       let
         _ = Console.logError "Main.init" "Decoding LaunchState failed" e
       in
-      (Bootstrap, Cmd.none) -- stay in bootstrap
+      (Error "Decoding LaunchState failed", Cmd.none)
 
 
 modelCmd : String -> Model -> Cmd Msg
@@ -113,7 +130,7 @@ modelCmd hash model =
 bootstrapCmd : String -> Model -> (Model, Cmd Msg)
 bootstrapCmd hash model =
   model
-    |> Outcome.withDir (Directives StoreOnly NoUndo) -- TODO: StoreOnly, consider initial send
+    |> Outcome.withDir (Directives Store NoUndo)
     |> Outcome.mergeCmd (storeMeta model.docId)
     |> Outcome.mergeCmd (modelCmd hash model)
     |> performOutcome
@@ -129,23 +146,49 @@ initModel replicaId docId docState ops idPool =
       let
         model = Model.init docId docState doc docModel idPool
         bytes = model |> Console.toString |> String.length |> fromInt
-        _ = Console.info "Main.initModel"
-          ("1️⃣ FromUrl / 4️⃣ FromDB, decoded model: " ++ bytes ++ " bytes")
+        _ = Console.info "Main.initModel" ("decoded model: " ++ bytes ++ " bytes")
       in
       model
-    _ ->
+    Nothing ->
       let
-        _ = Console.logError "Main.initModel" "Decoding CRDT document failed" e
+        _ = Console.fail "Main.initModel" "Decoding CRDT document failed" ""
       in
       errorModel -- decoding failed -> creating local bootstrap model
 
 
-serverModel : String -> String -> List Id -> (AppModel, Cmd Msg)
-serverModel replicaId documentId idPool =
-  let
-    _ = Console.info "Main.serverModel" "2️⃣ Server"
-  in
-  (Bootstrap, Cmd.none) -- ### TODO
+-- 2️⃣ Fetch unknown doc from server
+{- GotDocument message handler: a document which does not yet exist locally (no ops, not local
+doc state) has arrived from server.
+-}
+initDocument : String -> String -> E.Value -> List Id -> (AppState, Cmd Msg)
+initDocument replicaId docId ops idPool =
+  case CrdtDef.decodeDoc ops replicaId of
+    Just (doc, docModel) ->
+      let
+        docState = LocalDocState docModel.rootBoxId ToolDef.init -- TODO: init via query params?
+        model = Model.init docId docState doc docModel idPool
+        bytes = model |> Console.toString |> String.length |> fromInt
+        _ = Console.info "Main.initDocument" ("decoded model: " ++ bytes ++ " bytes")
+      in
+      model
+        |> serverCmd
+        |> Model.map Running
+    Nothing ->
+      let
+        _ = Console.fail "Main.initDocument" "Decoding CRDT document failed" ""
+      in
+      (Error "Decoding CRDT document failed", Cmd.none)
+
+
+-- 2️⃣ Fetch unknown doc from server
+serverCmd : Model -> (Model, Cmd Msg)
+serverCmd model =
+  model
+    |> Outcome.withDir (Directives StoreOnly NoUndo) -- TODO: new directive StoreDoc, to store
+    |> Outcome.mergeCmd (storeMeta model.docId)      -- full doc (not delta) and do NOT send
+    -- TODO: initNav
+    |> Outcome.mergeCmd (modelReady ())
+    |> performOutcome
 
 
 {- Create initial Model when no database exists.
@@ -158,7 +201,6 @@ bootstrapModel replicaId idPool =
       let
         documentId = "d-" ++ docId
         rootBoxId = BoxId (TopicId rootId)
-        _ = Console.info "Main.bootstrapModel" "5️⃣ Bootstrap (no DB exists)"
         _ = Console.info "Main.bootstrapModel"
           {replicaId = replicaId, docId = documentId, rootBoxId = rootId}
       in
@@ -222,12 +264,13 @@ errorModel =
 -- VIEW
 
 
-view : AppModel -> Browser.Document Msg
-view appModel =
+view : AppState -> Browser.Document Msg
+view appState =
   Browser.Document
     "DM6 Elm"
-    ( case appModel of
-        Bootstrap -> []
+    ( case appState of
+        Fetching _ _ _ ->
+          []
         Running model ->
           [ div
               ( Events.globalMouseHandler
@@ -251,6 +294,8 @@ view appModel =
               ]
           , viewMeasure model
           ]
+        Error message ->
+          [ text ("ERROR: " ++ message) ]
     )
 
 
@@ -341,16 +386,24 @@ measureStyle =
 -- UPDATE
 
 
-update : Msg -> AppModel -> (AppModel, Cmd Msg)
-update msg appModel =
+update : Msg -> AppState -> (AppState, Cmd Msg)
+update msg appState =
   let
     _ =
       case msg of
         Mouse (MouseDef.Move _) -> msg
         _ -> Console.infoGroup msg
   in
-  case appModel of
-    Bootstrap -> (appModel, Cmd.none)
+  case appState of
+    Fetching replicaId docId idPool ->
+      case msg of
+        GotDocument doc ->
+          initDocument replicaId docId doc idPool
+        _ ->
+          let
+            _ = Console.logError "Main.update" "Unexpected message" msg
+          in
+          (Error "Unexpected message", Cmd.none)
     Running model ->
       let
         env = Env model dispatch
@@ -368,6 +421,9 @@ update msg appModel =
             Nav msg_ -> Nav.update msg_ env
             Id msg_ -> Id.update msg_ env
             --
+            GotDocument doc ->
+              env
+                |> Env.outcome -- ### TODO
             Scrolled pos ->
               env
                 |> Env.map (setScroll pos)
@@ -383,6 +439,8 @@ update msg appModel =
         |> Outcome.mergeCmd (Id.requestIds outcome.model)
         |> performOutcomeWith model
         |> Model.map Running
+    Error _ ->
+      (appState, Cmd.none)
 
 
 {- Perform the directives described in an outcome.
