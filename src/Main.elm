@@ -184,8 +184,8 @@ initDocument replicaId docId ops idPool =
 serverCmd : Model -> (Model, Cmd Msg)
 serverCmd model =
   model
-    |> Outcome.withDir (Directives StoreOnly NoUndo) -- TODO: new directive StoreDoc, to store
-    |> Outcome.mergeCmd (storeMeta model.docId)      -- full doc (not delta) and do NOT send
+    |> Outcome.withDir (Directives StoreDoc NoUndo)
+    |> Outcome.mergeCmd (storeMeta model.docId)
     -- TODO: initNav
     |> Outcome.mergeCmd (modelReady ())
     |> performOutcome
@@ -422,6 +422,9 @@ update msg appState =
             Id msg_ -> Id.update msg_ env
             --
             GotDocument doc ->
+              let
+                _ = Console.info "Main.update" "while at Running state -> to be implemented"
+              in
               env
                 |> Env.outcome -- ### TODO
             Scrolled pos ->
@@ -469,15 +472,20 @@ performOutcomeWith prevModel {model, cmd, directives} =
     performStorage : Model -> (Model, Cmd Msg)
     performStorage model_ =
       case directives.storage of
-        Store -> store_ model_ True
-        StoreOnly -> store_ model_ False
+        Store -> store_ model_ True True
+        StoreOnly -> store_ model_ True False
+        StoreDoc -> store_ model_ False False
         NoStore -> (model_, cmd)
 
 
-    store_ : Model -> Bool -> (Model, Cmd Msg)
-    store_ model_ shouldSend =
+    store_ : Model -> Bool -> Bool -> (Model, Cmd Msg)
+    store_ model_ delta shouldSend =
       let
-        (doc, model__) = Crdt.encodeDelta model_
+        (doc, model__) =
+          if delta then
+            Crdt.encodeDelta model_
+          else
+            (Crdt.encodeDoc model_.crdt.doc, model_)
       in
       ( model__
       , Cmd.batch

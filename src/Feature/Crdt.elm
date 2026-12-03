@@ -1,8 +1,8 @@
-port module Feature.Crdt exposing (update, sub, encodeDelta, setRootBoxId, createTopic,
-  setTopicIcon, setTopicText, setTopicViewSize, setTopicEditorSize, removeAssocId, deleteTopic,
-  createAssoc, deleteAssoc, createBox, createItemSet, addToItemSet, removeFromItemSet,
-  addBoxTopic, setExpansion, setBoxRenderer, markUndoSingle, markUndoBegin, markUndoEnd, undo,
-  redo, canUndo, canRedo, editResult)
+port module Feature.Crdt exposing (update, sub, encodeDoc, encodeDelta, setRootBoxId,
+  createTopic, setTopicIcon, setTopicText, setTopicViewSize, setTopicEditorSize, removeAssocId,
+  deleteTopic, createAssoc, deleteAssoc, createBox, createItemSet, addToItemSet,
+  removeFromItemSet, addBoxTopic, setExpansion, setBoxRenderer, markUndoSingle, markUndoBegin,
+  markUndoEnd, undo, redo, canUndo, canRedo, editResult)
 
 import Console
 import Env exposing (Env)
@@ -53,6 +53,11 @@ update msg {model} =
 
 
 --
+
+
+encodeDoc : Doc SyncModel -> E.Value
+encodeDoc doc =
+  Doc.encode doc
 
 
 encodeDelta : Model -> (E.Value, Model)
