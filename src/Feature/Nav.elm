@@ -1,4 +1,4 @@
-port module Feature.Nav exposing (sub, update, setViewport, pushUrl, boxIdFromHash)
+port module Feature.Nav exposing (sub, init, pushUrl, update)
 
 import Box
 import Console
@@ -32,6 +32,43 @@ sub =
 
 
 
+-- NAVIGATION
+
+
+init : String -> Model -> (Model, Cmd Msg)
+init hash model =
+  let
+    _ = Console.info "Main.initNav" hash
+  in
+  case boxIdFromHash hash of
+    Just boxId ->
+      if boxId == model.boxId then
+        model
+          |> Model.with setViewport
+      else
+        let
+          _ = Console.info "Main.initNav"
+            ("Launch boxId is different from model: " ++ toBoxId model.boxId)
+        in
+        model
+          |> setScreen boxId
+    Nothing ->
+      model
+        |> Model.with (pushUrl << .boxId)
+
+
+{- Pushes a new box-URL. This results in rendering the given box fullscreen.
+Eventually the model.boxId will be updated, as a *result* of the route change.
+-}
+pushUrl : BoxId -> Cmd Msg
+pushUrl boxId =
+  let
+    _ = Console.info "Feature.Nav.pushUrl" boxId
+  in
+  setHash ("#" ++ toBoxId boxId)
+
+
+
 -- UPDATE
 
 
@@ -51,7 +88,7 @@ hashChanged hash ({model} as env) =
         _ = Console.info "Feature.Nav.hashChanged" boxId
       in
       env
-        |> setFullscreen boxId
+        |> switchScreen boxId
         |> Outcome.fromDir (Directives Store NoUndo) -- ### TODO: was "Reset"
     Nothing ->
       let
@@ -62,18 +99,23 @@ hashChanged hash ({model} as env) =
         |> Env.outcomeCmd (pushUrl model.boxId)
 
 
-setFullscreen : BoxId -> Env -> (Model, Cmd Msg)
-setFullscreen boxId env =
-  env
-    |> Env.map (Box.setFullscreen boxId)
-    |> Env.autoSize
-    |> Env.toCmd
-      (\model ->
-        Cmd.batch
-          [ setViewport model
-          , Outcome.command (Cancel Nothing)
-          ]
-      )
+switchScreen : BoxId -> Env -> (Model, Cmd Msg)
+switchScreen boxId ({model} as env) =
+  model
+    |> setScreen boxId
+    |> \(model_, cmd) ->
+        env
+          |> Env.map (always model_)
+          |> Env.autoSize
+          |> Env.withCmd (Model.sendMessage (Cancel Nothing))
+          |> Model.mergeCmd cmd
+       
+
+setScreen : BoxId -> Model -> (Model, Cmd Msg)
+setScreen boxId model =
+  model
+    |> Box.setFullscreen boxId -- ### FIXME: Store model
+    |> Model.with setViewport
 
 
 setViewport : Model -> Cmd Msg
@@ -92,17 +134,6 @@ setViewport model =
           )
     Nothing ->
       Console.fail "Feature.Nav.setViewport" model.boxId Cmd.none
-
-
-{- Pushes a new box-URL. This results in rendering the given box fullscreen.
-Eventually the model.boxId will be updated, as a *result* of the route change.
--}
-pushUrl : BoxId -> Cmd Msg
-pushUrl boxId =
-  let
-    _ = Console.info "Feature.Nav.pushUrl" boxId
-  in
-  setHash ("#" ++ toBoxId boxId)
 
 
 boxIdFromHash : String -> Maybe BoxId

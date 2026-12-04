@@ -89,10 +89,10 @@ init (launchState, hash, idPool) =
       case (docId, docState, doc) of
         (Just docId_, Just docState_, Just ops) ->
           let
-            _ = Console.info "Main.init" "1️⃣ FromUrl / 4️⃣ FromDB"
+            _ = Console.info "Main.init" "1️⃣ docId from URL / 4️⃣ docId from DB"
           in
           initModel replicaId docId_ docState_ ops idPool
-            |> Model.with (modelCmd hash)
+            |> modelCmd hash
             |> Model.map Running
         (Just docId_, Nothing, Nothing) ->
           let
@@ -118,21 +118,20 @@ init (launchState, hash, idPool) =
       (Error "Decoding LaunchState failed", Cmd.none)
 
 
-modelCmd : String -> Model -> Cmd Msg
+modelCmd : String -> Model -> (Model, Cmd Msg)
 modelCmd hash model =
-  Cmd.batch
-    [ initNav hash model
-    , initWebsocket model.docId
-    , modelReady ()
-    ]
+  model
+    |> Nav.init hash
+    |> Model.mapMerge (initWebsocket << .docId)
+    |> Model.mergeCmd (modelReady ())
 
 
 bootstrapCmd : String -> Model -> (Model, Cmd Msg)
 bootstrapCmd hash model =
   model
-    |> Outcome.withDir (Directives Store NoUndo)
+    |> Outcome.withDir (Directives Store NoUndo) -- TODO: Store placed correctly?
     |> Outcome.mergeCmd (storeMeta model.docId)
-    |> Outcome.mergeCmd (modelCmd hash model)
+    |> Outcome.mapMerge (modelCmd hash)
     |> performOutcome
 
 
@@ -234,25 +233,6 @@ createRootBox boxId model =
   model_
     |> Box.createItemSet (ItemSet setId [])
     |> Box.create rootBox
-
-
-initNav : String -> Model -> Cmd Msg
-initNav hash model =
-  let
-    _ = Console.info "Main.initNav" hash
-  in
-  case Nav.boxIdFromHash hash of
-    Just boxId ->
-      if boxId == model.boxId then
-        Nav.setViewport model
-      else
-        let
-          _ = Console.info "Main.initNav" ("Unexpected boxId hash: " ++ toBoxId boxId ++
-            " -> using boxId from model: " ++ toBoxId model.boxId)
-        in
-        Nav.pushUrl model.boxId
-    Nothing ->
-      Nav.pushUrl model.boxId
 
 
 errorModel : Model

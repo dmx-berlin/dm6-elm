@@ -1,9 +1,7 @@
 module Outcome exposing (Outcome, Directives, Storage(..), Undo(..), default, withDir, from,
-  fromDir, with, map, mergeCmd, command)
+  fromDir, with, map, mergeCmd, mapMerge)
 
 import Model exposing (Model, Msg)
-
-import Task
 
 
 
@@ -73,8 +71,11 @@ mergeCmd cmd out =
   { out | cmd = Cmd.batch [out.cmd, cmd] }
 
 
--- TODO: move to Model?
-command : msg -> Cmd msg
-command msg =
-  Task.succeed ()
-    |> Task.perform (always msg)
+mapMerge : (Model -> (Model, Cmd Msg)) -> Outcome -> Outcome
+mapMerge toMct out =
+  let
+    (model, cmd) = toMct out.model
+  in
+  out
+    |> map (always model)
+    |> mergeCmd cmd

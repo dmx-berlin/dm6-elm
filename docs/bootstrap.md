@@ -37,42 +37,32 @@ URL w/ docId
     -> init model (replicaId, docId, doc)
     -> store model (docId)❓
     -> RUNNING
-  Doc does not exist locally
-    DB exists 2️⃣
-      -> Elm.init <- replicaId ☑️, docId ☑️ (read from hash), doc ❌
-      -> init model (replicaId, docId, empty doc❗️)
-      -> store model (docId)❓
-      -> RUNNING -> doc populated through initial server push ☑️
-    No DB 3️⃣
-      -> Elm.init <- ❌, docId ☑️ (read from hash), doc ❌
-      -> SERVER_BOOTSTRAPPING (wait for replicaID)
-        -> replicaId ☑️
-        -> init model (replicaId, docId, empty doc❗️)
-        -> store model (docId)❓
-        -> RUNNING -> doc populated through initial server push ☑️
-
+  Doc does not exist locally 2️⃣
+    -> Elm.init <- replicaId ☑️, docId ☑️ (read from hash), doc ❌
+    -> init model (replicaId, docId, empty doc❗️)
+    -> store model (docId)❓
+    -> FETCHING -> doc populated through initial server push ☑️
 URL w/o docId
   DB exists 4️⃣
     -> Elm.init <- replicaId ☑️, docId ☑️ (read from local DB), doc ☑️
     -> init model (replicaId, docId, doc)
     -> RUNNING
   No DB 5️⃣
-    -> Elm.init <- ❌, ❌, ❌
+    -> Elm.init <- replicaId ☑️, ❌, ❌
     -> BOOTSTRAPPING (wait for IDs)
       -> replicaId ☑️, docId ☑️
       -> create default doc ☑️
       -> store model❓
       -> RUNNING
 
-                                         LocalDocState
-                     LaunchState         -------------
-                     --------------------------------------
-4️⃣ FromDB            replicaId   docId   boxId   tool   ops
-1️⃣ FromUrl           replicaId   docId   boxId   tool   ops     # -> store docId
-2️⃣ Server            replicaId   docId   *       *      -       # ops initial server push
-5️⃣ Bootstrap         replicaId   -       -       -      -       # ops default document
-
-obsolete:
-3️⃣ ServerBootstrap   replicaId   docId   *       *      -       # ops initial server push
+                                                       LocalDocState
+                                   LaunchState         -------------
+                                   --------------------------------------
+4️⃣ docId from DB                   replicaId   docId   boxId   tool   ops
+1️⃣ docId from URL                  replicaId   docId   boxId   tool   ops     # -> store docId
+2️⃣ Fetch unknown doc from server   replicaId   docId   *       *      -       # ops initial server push
+5️⃣ Create local empty doc          replicaId   -       -       -      -       # ops default document
 
                                  * could initialize boxId/tool from query params
+
+

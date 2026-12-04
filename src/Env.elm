@@ -9,9 +9,6 @@ import Html exposing (Html)
 
 
 
--- TYPES
-
-
 {-| The environment as passed by Main.update to respective module update functions (both box
 renderers and feature modules).
 Env does not know the installed renderers, only the Dispatch module knows.
@@ -20,6 +17,10 @@ type alias Env =
   { model : Model
   , dispatch : Dispatch
   }
+
+
+
+-- DISPATCH DEFINITION
 
 
 {-| The dispatcher "interface" as implemented by Dispatch.elm module.
@@ -86,7 +87,14 @@ type alias DragStop =
 
 
 
--- HELPER
+-- PIPE GLUE
+
+
+-- Transform Env
+
+map : (Model -> Model) -> Env -> Env
+map transform ({model} as env) =
+  { env | model = transform model }
 
 
 autoSize : Env -> Env
@@ -102,12 +110,7 @@ autoSize env =
     |> map autoSize_
 
 
-map : (Model -> Model) -> Env -> Env
-map transform ({model} as env) =
-  { env | model = transform model }
-
-
--- Outcome
+-- Construct Outcome
 
 outcome : Env -> Outcome
 outcome  env =
@@ -135,7 +138,7 @@ outcomeWith toCmd_ directives {model} =
   Outcome model (toCmd_ model) directives
 
 
--- Model-Cmd tuple
+-- Construct Model-Cmd tuple
 
 toMct : Env -> (Model, Cmd Msg)
 toMct env =

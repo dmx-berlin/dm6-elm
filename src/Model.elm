@@ -1,5 +1,5 @@
 module Model exposing (Model, Msg(..), LaunchState, LocalDocState, bootstrap, encode, decode,
-  init, cmd, with, map)
+  init, cmd, with, map, mergeCmd, mapMerge, sendMessage)
 
 import ModelBase exposing (..)
 import SyncModel exposing (SyncModel)
@@ -21,6 +21,7 @@ import Crdt.Doc exposing (Doc)
 
 import Json.Decode as D
 import Json.Encode as E
+import Task
 
 
 
@@ -178,3 +179,21 @@ with toCmd model =
 map : (Model -> a) -> (Model, Cmd Msg) -> (a, Cmd Msg)
 map transform (model, cmd_) =
   (transform model, cmd_)
+
+
+mergeCmd : Cmd Msg -> (Model, Cmd Msg) -> (Model, Cmd Msg)
+mergeCmd cmd__ (model, cmd_) =
+  (model, Cmd.batch [cmd_, cmd__])
+
+
+mapMerge : (Model -> Cmd Msg) -> (Model, Cmd Msg) -> (Model, Cmd Msg)
+mapMerge toCmd ((model, _) as mct) =
+  mergeCmd (toCmd model) mct
+
+
+-- Send message
+
+sendMessage : msg -> Cmd msg
+sendMessage msg =
+  Task.succeed ()
+    |> Task.perform (always msg)

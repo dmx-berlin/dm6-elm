@@ -121,14 +121,14 @@ function registerScrollHandler() {
   }, {passive: true})
 }
 
-// Routing
+// Navigation
 
 window.addEventListener('hashchange', () => {
   app.ports.onHashChange.send(location.hash)
 })
 
 app.ports.setHash.subscribe(hash => {
-  location.hash = hash    // creates history entries
+  location.hash = hash    // creates browser history entry
 })
 
 // Random IDs
