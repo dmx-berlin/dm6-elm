@@ -1,8 +1,8 @@
-module Model exposing (Model, Msg(..), LaunchState, LocalDocState, bootstrap, encode, decode,
+module Model exposing (Model, Msg(..), LaunchState, LocalDocState, empty, encode, decode,
   init, cmd, with, map, mergeCmd, mapMerge, sendMessage)
 
+import DocModel exposing (DocModel)
 import ModelBase exposing (..)
-import SyncModel exposing (SyncModel)
 -- box renderers
 import TopicList.TopicListDef as TopicListDef
 import TopicMap.TopicMapDef as TopicMapDef
@@ -30,7 +30,7 @@ A certain portion is persistent (see `encode` below), the remainder is transient
 Additionally holds a materialized form (`cache`) of the synced state.
 -}
 type alias Model =
-  { cache : SyncModel -- the materialized CRDT document, for reading
+  { cache : DocModel -- the materialized CRDT document, for reading
   , docId : String -- ID of the CRDT document being edited
   , boxId : BoxId -- the box rendered fullscreen
   -- box renderers
@@ -48,11 +48,11 @@ type alias Model =
   }
 
 
-{- Creates the initial empty Model when no DB exists.
+{- Create a Model for an empty document.
 -}
-bootstrap : String -> String -> BoxId -> List Id -> Model
-bootstrap replicaId docId rootBoxId idPool =
-  { cache = SyncModel.bootstrap rootBoxId
+empty : String -> String -> BoxId -> List Id -> Model
+empty replicaId docId rootBoxId idPool =
+  { cache = DocModel.empty rootBoxId
   , docId = docId
   , boxId = rootBoxId
   -- box renderers
@@ -60,7 +60,7 @@ bootstrap replicaId docId rootBoxId idPool =
   , topicList = TopicListDef.init
   -- feature modules
   , id = IdDef.init idPool
-  , crdt = CrdtDef.bootstrap replicaId
+  , crdt = CrdtDef.empty replicaId
   , tool = ToolDef.init
   , text = TextDef.init
   , mouse = MouseDef.init
@@ -70,8 +70,8 @@ bootstrap replicaId docId rootBoxId idPool =
   }
 
 
-{- Creates the initial Running model -}
-init : String -> LocalDocState -> Doc SyncModel -> SyncModel -> List Id -> Model
+{- Create a Model from document content. -}
+init : String -> LocalDocState -> Doc DocModel -> DocModel -> List Id -> Model
 init docId docState doc docModel idPool =
   Model
     docModel

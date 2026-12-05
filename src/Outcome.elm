@@ -1,5 +1,5 @@
 module Outcome exposing (Outcome, Directives, Storage(..), Undo(..), default, withDir, from,
-  fromDir, with, map, mergeCmd, mapMerge)
+  fromDir, with, mapper, map, mergeCmd, mapMerge)
 
 import Model exposing (Model, Msg)
 
@@ -57,6 +57,13 @@ fromDir directives (model, cmd) =
 with : (Model -> Cmd Msg) -> Directives -> Model -> Outcome
 with toCmd directives model =
   Outcome model (toCmd model) directives
+
+
+mapper : (Model -> Outcome) -> (Model, Cmd Msg) -> Outcome
+mapper toOutcome (model, cmd) =
+  model
+    |> toOutcome
+    |> mergeCmd cmd
 
 
 -- Transform Outcome

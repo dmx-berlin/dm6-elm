@@ -5,7 +5,7 @@ export default {
 const HOST = '127.0.0.1'
 const PORT = 8080
 const URL = `ws://${HOST}:${PORT}`
-const HEARTBEAT_INTERVAL = 25 * 1000     // 25s
+const HEARTBEAT_INTERVAL = 300 * 1000     // 25s
 const DEV = true
 
 let resolve

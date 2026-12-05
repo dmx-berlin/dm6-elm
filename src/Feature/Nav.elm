@@ -35,7 +35,7 @@ sub =
 -- NAVIGATION
 
 
-init : String -> Model -> (Model, Cmd Msg)
+init : String -> Model -> Outcome
 init hash model =
   let
     _ = Console.info "Main.initNav" hash
@@ -45,16 +45,18 @@ init hash model =
       if boxId == model.boxId then
         model
           |> Model.with setViewport
+          |> Outcome.from
       else
         let
           _ = Console.info "Main.initNav"
-            ("Launch boxId is different from model: " ++ toBoxId model.boxId)
+            ("Initial boxId is different from model (which is " ++ toBoxId model.boxId ++ ")")
         in
         model
           |> setScreen boxId
     Nothing ->
       model
         |> Model.with (pushUrl << .boxId)
+        |> Outcome.from
 
 
 {- Pushes a new box-URL. This results in rendering the given box fullscreen.
@@ -89,7 +91,6 @@ hashChanged hash ({model} as env) =
       in
       env
         |> switchScreen boxId
-        |> Outcome.fromDir (Directives Store NoUndo) -- ### TODO: was "Reset"
     Nothing ->
       let
         _ = Console.info "Feature.Nav.hashChanged"
@@ -99,23 +100,25 @@ hashChanged hash ({model} as env) =
         |> Env.outcomeCmd (pushUrl model.boxId)
 
 
-switchScreen : BoxId -> Env -> (Model, Cmd Msg)
-switchScreen boxId ({model} as env) =
-  model
+switchScreen : BoxId -> Env -> Outcome
+switchScreen boxId env =
+  env.model
     |> setScreen boxId
-    |> \(model_, cmd) ->
+    |> \{model, cmd, directives} ->
         env
-          |> Env.map (always model_)
+          |> Env.map (always model)
           |> Env.autoSize
           |> Env.withCmd (Model.sendMessage (Cancel Nothing))
           |> Model.mergeCmd cmd
+          |> Outcome.fromDir directives -- ### FIXME: add "UndoReset" directive (not existent)
        
 
-setScreen : BoxId -> Model -> (Model, Cmd Msg)
+setScreen : BoxId -> Model -> Outcome
 setScreen boxId model =
   model
-    |> Box.setFullscreen boxId -- ### FIXME: Store model
+    |> Box.setFullscreen boxId
     |> Model.with setViewport
+    |> Outcome.fromDir (Directives Store NoUndo)
 
 
 setViewport : Model -> Cmd Msg

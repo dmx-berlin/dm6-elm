@@ -5,6 +5,7 @@ port module Feature.Crdt exposing (update, sub, encodeDoc, encodeDelta, setRootB
   markUndoEnd, undo, redo, canUndo, canRedo, editResult)
 
 import Console
+import DocModel exposing (DocModel)
 import Env exposing (Env)
 import Feature.CrdtDef as CrdtDef exposing (refs, topicIconRef, topicTextRef, topicViewSizeRef,
   topicEditorSizeRef, topicAssocIdsRef, boxTopicsRef, expansionRef, boxRendererRef,
@@ -13,7 +14,6 @@ import Model exposing (Model, Msg(..))
 import ModelBase exposing (..)
 import Outcome exposing (..)
 import Renderer exposing (Renderer)
-import SyncModel exposing (SyncModel)
 
 import Crdt.Doc as Doc exposing (Doc, Version)
 import Crdt.Edit as Edit
@@ -55,7 +55,7 @@ update msg {model} =
 --
 
 
-encodeDoc : Doc SyncModel -> E.Value
+encodeDoc : Doc DocModel -> E.Value
 encodeDoc doc =
   Doc.encode doc
 
@@ -262,12 +262,12 @@ canRedo model =
 -- LOCAL HELPER
 
 
-editResult : Model -> Result Edit.EditError (Doc SyncModel) -> Model
+editResult : Model -> Result Edit.EditError (Doc DocModel) -> Model
 editResult model result_ =
   result model (result_ |> Result.mapError Edit.editErrorToString)
 
 
-result : Model -> Result String (Doc SyncModel) -> Model
+result : Model -> Result String (Doc DocModel) -> Model
 result model result_ =
   case result_ of
     Ok doc ->
@@ -294,7 +294,7 @@ updateCache model =
       model
 
 
-setDoc : Model -> Doc SyncModel -> Model
+setDoc : Model -> Doc DocModel -> Model
 setDoc ({crdt} as model) doc =
   { model | crdt = { crdt | doc = doc }}
 

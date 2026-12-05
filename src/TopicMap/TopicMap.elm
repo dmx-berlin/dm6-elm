@@ -1,4 +1,4 @@
-module TopicMap.TopicMap exposing (bootstrapContent, init, allMapTopics, topicPos, placeRandomly,
+module TopicMap.TopicMap exposing (defaultContent, init, allMapTopics, topicPos, placeRandomly,
   updateTopicPosWith, mapTopicOrNothing, assocGeometry, placeTopicAt, initLimboMapTopic,
   initTopicPos, hasMapTopic, fullscreen, lookup, setTopicPos, setRect, setScroll,
   revelationBoxId, revelationBoxPath, landingTarget, toLocalPos, toLocalModelPos, effectivePos,
@@ -7,6 +7,7 @@ module TopicMap.TopicMap exposing (bootstrapContent, init, allMapTopics, topicPo
 import Box
 import Config as C
 import Console
+import DocModel exposing (DocModel)
 import Env exposing (Env)
 import Feature.Crdt
 import Feature.CrdtDef as CrdtDef
@@ -14,7 +15,6 @@ import Feature.SearchDef exposing (SearchResult(..))
 import Feature.Sel as Sel
 import Model exposing (Model, Msg)
 import ModelBase exposing (..)
-import SyncModel exposing (SyncModel)
 import TopicMap.TopicMapDef as TopicMapDef exposing (TopicMap, MapTopic, DragState(..),
   DragMode(..))
 
@@ -38,8 +38,8 @@ lookup (BoxId (TopicId id)) model =
       Console.logError "TopicMap.TopicMap.lookup" ("Missing TopicMap " ++ id) Nothing
 
 
-bootstrapContent : Model -> Model
-bootstrapContent model =
+defaultContent : Model -> Model
+defaultContent model =
   model
     |> create (new model.cache.rootBoxId)
 
@@ -488,37 +488,37 @@ setScroll (BoxId (TopicId boxId)) scroll model =
 
 -- Ref composition
 
-mapRef : Id -> Crdt.Ref SyncModel Crdt.Nested TopicMap
+mapRef : Id -> Crdt.Ref DocModel Crdt.Nested TopicMap
 mapRef id =
   CrdtDef.refs.topicMap
     |> TopicMapDef.topicMapsDict.key id
 
 
-mapTopicRef : Id -> Id -> Crdt.Ref SyncModel Crdt.Nested MapTopic
+mapTopicRef : Id -> Id -> Crdt.Ref DocModel Crdt.Nested MapTopic
 mapTopicRef topicId boxId =
   mapTopicsRef boxId
     |> TopicMapDef.mapTopicsDict.key topicId
 
 
-topicPosRef : Id -> Id -> Crdt.Ref SyncModel Crdt.Nested Point
+topicPosRef : Id -> Id -> Crdt.Ref DocModel Crdt.Nested Point
 topicPosRef topicId boxId =
   mapTopicRef topicId boxId
     |> Crdt.at TopicMapDef.mapTopicDoc.pos
 
 
-mapTopicsRef : Id -> Crdt.Ref SyncModel (Crdt.DictK Crdt.Nested MapTopic) (Dict Id MapTopic)
+mapTopicsRef : Id -> Crdt.Ref DocModel (Crdt.DictK Crdt.Nested MapTopic) (Dict Id MapTopic)
 mapTopicsRef id =
   mapRef id
     |> Crdt.at TopicMapDef.topicMapDoc.topics
 
 
-mapRectRef : Id -> Crdt.Ref SyncModel Crdt.Nested Rectangle
+mapRectRef : Id -> Crdt.Ref DocModel Crdt.Nested Rectangle
 mapRectRef id =
   mapRef id
     |> Crdt.at TopicMapDef.topicMapDoc.rect
 
 
-mapScrollRef : Id -> Crdt.Ref SyncModel Crdt.Nested Point
+mapScrollRef : Id -> Crdt.Ref DocModel Crdt.Nested Point
 mapScrollRef id =
   mapRef id
     |> Crdt.at TopicMapDef.topicMapDoc.scroll

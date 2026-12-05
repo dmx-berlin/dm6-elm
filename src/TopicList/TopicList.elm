@@ -4,12 +4,12 @@ module TopicList.TopicList exposing (init, targets, listOrder, getSize, reorderT
 import Box
 import Config as C
 import Console
+import DocModel exposing (DocModel)
 import Env exposing (Env)
 import Feature.Crdt
 import Feature.CrdtDef as CrdtDef
 import Model exposing (Model)
 import ModelBase exposing (..)
-import SyncModel exposing (SyncModel)
 import TopicList.TopicListDef as TopicListDef exposing (TopicList, Targets)
 
 import Crdt
@@ -275,20 +275,20 @@ setSize (BoxId (TopicId boxId)) size model =
 
 -- Ref composition
 
-listRef : Id -> Crdt.Ref SyncModel Crdt.Nested TopicList
+listRef : Id -> Crdt.Ref DocModel Crdt.Nested TopicList
 listRef id =
   CrdtDef.refs.topicList
     |> TopicListDef.topicListsDict.key id
 
 
-listOrderRef : Id -> Crdt.Ref SyncModel (Crdt.ListK Crdt.Fixed (Crdt.Variants TopicId) TopicId)
+listOrderRef : Id -> Crdt.Ref DocModel (Crdt.ListK Crdt.Fixed (Crdt.Variants TopicId) TopicId)
                                                                                   (List TopicId)
 listOrderRef id =
   listRef id
     |> Crdt.at TopicListDef.topicListDoc.order
 
 
-listSizeRef : Id -> Crdt.Ref SyncModel Crdt.Nested Size
+listSizeRef : Id -> Crdt.Ref DocModel Crdt.Nested Size
 listSizeRef id =
   listRef id
     |> Crdt.at TopicListDef.topicListDoc.size

@@ -89,23 +89,29 @@ init (launchState, hash, idPool) =
       case (docId, docState, doc) of
         (Just docId_, Just docState_, Just ops) ->
           let
-            _ = Console.info "Main.init" "1️⃣ docId from URL / 4️⃣ docId from DB"
+            _ = Console.info "Main.init" "1️⃣ Local doc (Id from URL) / 4️⃣ (Id from DB)"
           in
-          initModel replicaId docId_ docState_ ops idPool
-            |> modelCmd hash
+          idPool
+            |> initModel replicaId docId_ docState_ ops
+            |> initCmd hash
+            |> performOutcome
+            |> Model.map Running
+        (Nothing, Nothing, Nothing) ->
+          let
+            _ = Console.info "Main.init" "5️⃣ Empty doc"
+          in
+          idPool
+            |> bootstrapModel replicaId
+            |> bootstrapCmd hash
+            |> performOutcome
             |> Model.map Running
         (Just docId_, Nothing, Nothing) ->
           let
-            _ = Console.info "Main.init" "2️⃣ Fetch unknown doc from server"
+            _ = Console.info "Main.init" "2️⃣ Remote doc"
           in
-          (Fetching replicaId docId_ idPool, initWebsocket docId_)
-        (Nothing, _, _) ->
-          let
-            _ = Console.info "Main.init" "5️⃣ Create local empty doc"
-          in
-          bootstrapModel replicaId idPool
-            |> bootstrapCmd hash
-            |> Model.map Running
+          ( Fetching replicaId docId_ idPool
+          , initWebsocket docId_
+          )
         _ ->
           let
             _ = Console.logError "Main.init" "Unexpected LaunchState" (docId, docState, doc)
@@ -118,21 +124,29 @@ init (launchState, hash, idPool) =
       (Error "Decoding LaunchState failed", Cmd.none)
 
 
-modelCmd : String -> Model -> (Model, Cmd Msg)
-modelCmd hash model =
+initCmd : String -> Model -> Outcome
+initCmd hash model =
   model
-    |> Nav.init hash
-    |> Model.mapMerge (initWebsocket << .docId)
+    |> Model.with (initWebsocket << .docId)
     |> Model.mergeCmd (modelReady ())
+    |> Outcome.mapper (Nav.init hash)
 
 
-bootstrapCmd : String -> Model -> (Model, Cmd Msg)
+bootstrapCmd : String -> Model -> Outcome
 bootstrapCmd hash model =
   model
-    |> Outcome.withDir (Directives Store NoUndo) -- TODO: Store placed correctly?
+    |> initCmd hash
     |> Outcome.mergeCmd (storeMeta model.docId)
-    |> Outcome.mapMerge (modelCmd hash)
-    |> performOutcome
+    -- |> Outcome.withDir (Directives Store NoUndo) -- TODO: pushUrl stores anyways (next frame)
+
+
+documentCmd : Model -> Outcome
+documentCmd model =
+  model
+    |> Outcome.withDir (Directives StoreDoc NoUndo)
+    |> Outcome.mergeCmd (storeMeta model.docId)
+    -- TODO: initNav
+    |> Outcome.mergeCmd (modelReady ())
 
 
 {- Creates initial Model from database content.
@@ -155,7 +169,6 @@ initModel replicaId docId docState ops idPool =
       errorModel -- decoding failed -> creating local bootstrap model
 
 
--- 2️⃣ Fetch unknown doc from server
 {- GotDocument message handler: a document which does not yet exist locally (no ops, not local
 doc state) has arrived from server.
 -}
@@ -170,24 +183,14 @@ initDocument replicaId docId ops idPool =
         _ = Console.info "Main.initDocument" ("decoded model: " ++ bytes ++ " bytes")
       in
       model
-        |> serverCmd
+        |> documentCmd
+        |> performOutcome
         |> Model.map Running
     Nothing ->
       let
         _ = Console.fail "Main.initDocument" "Decoding CRDT document failed" ""
       in
       (Error "Decoding CRDT document failed", Cmd.none)
-
-
--- 2️⃣ Fetch unknown doc from server
-serverCmd : Model -> (Model, Cmd Msg)
-serverCmd model =
-  model
-    |> Outcome.withDir (Directives StoreDoc NoUndo)
-    |> Outcome.mergeCmd (storeMeta model.docId)
-    -- TODO: initNav
-    |> Outcome.mergeCmd (modelReady ())
-    |> performOutcome
 
 
 {- Create initial Model when no database exists.
@@ -203,41 +206,36 @@ bootstrapModel replicaId idPool =
         _ = Console.info "Main.bootstrapModel"
           {replicaId = replicaId, docId = documentId, rootBoxId = rootId}
       in
-      Model.bootstrap replicaId documentId rootBoxId pool
-        |> bootstrapContent rootBoxId
-        |> TopicMap.bootstrapContent
+      Model.empty replicaId documentId rootBoxId pool
+        |> defaultContent rootBoxId
+        |> TopicMap.defaultContent
     _ ->
       Console.logError "Main.bootstrapModel" "Not enough IDs available" errorModel
 
 
-{- Sets up bootstrap CRDT content for newly created DB: root topic, root box, root box ID.
+{- Creates default content for newly created empty document.
+Root topic, root box, store root box ID. ### Revise?
 -}
-bootstrapContent : BoxId -> Model -> Model
-bootstrapContent (BoxId topicId as rootBoxId) model =
+defaultContent : BoxId -> Model -> Model
+defaultContent (BoxId topicId as rootBoxId) model =
   let
-    size = TextSize (Size 0 0) (Size 0 0)
-    rootTopic = Topic topicId Nothing C.rootBoxName size []
-  in
-  model
-    |> Crdt.createTopic rootTopic -- low-level call with given ID
-    |> createRootBox rootBoxId
-    |> Crdt.setRootBoxId rootBoxId
-
-
-createRootBox : BoxId -> Model -> Model
-createRootBox boxId model =
-  let
-    (setId, model_) = Id.new model
-    rootBox = Box boxId setId Dict.empty Renderer.default
+    -- root topic
+    topicSize = TextSize (Size 0 0) (Size 0 0)
+    rootTopic = Topic topicId Nothing C.rootBoxName topicSize []
+    -- root box
+    (itemSetId, model_) = Id.new model
+    rootBox = Box rootBoxId itemSetId Dict.empty Renderer.default
   in
   model_
-    |> Box.createItemSet (ItemSet setId [])
+    |> Crdt.createTopic rootTopic -- low-level call with given ID
+    |> Crdt.setRootBoxId rootBoxId
+    |> Box.createItemSet (ItemSet itemSetId [])
     |> Box.create rootBox
 
 
 errorModel : Model
 errorModel =
-  Model.bootstrap "### ID" "### ID" (BoxId (TopicId "### ID")) [] -- TODO
+  Model.empty "### ID" "### ID" (BoxId (TopicId "### ID")) [] -- TODO
 
 
 

@@ -55,14 +55,14 @@ URL w/o docId
       -> store model❓
       -> RUNNING
 
-                                                       LocalDocState
-                                   LaunchState         -------------
-                                   --------------------------------------
-4️⃣ docId from DB                   replicaId   docId   boxId   tool   ops
-1️⃣ docId from URL                  replicaId   docId   boxId   tool   ops     # -> store docId
-2️⃣ Fetch unknown doc from server   replicaId   docId   *       *      -       # ops initial server push
-5️⃣ Create local empty doc          replicaId   -       -       -      -       # ops default document
+                                                  LocalDocState
+                              LaunchState         -------------
+                              --------------------------------------
+4️⃣ Local doc (Id from DB)     replicaId   docId   boxId   tool   ops
+1️⃣ Local doc (Id from URL)    replicaId   docId   boxId   tool   ops     # -> store docId
+2️⃣ Remote doc                 replicaId   docId   *       *      -       # ops initial server push
+5️⃣ Empty doc                  replicaId   -       -       -      -       # ops default document
 
-                                 * could initialize boxId/tool from query params
+                                                  * could initialize boxId/tool from query params
 
 

@@ -1,4 +1,4 @@
-module SyncModel exposing (SyncModel, bootstrap)
+module DocModel exposing (DocModel, empty)
 
 import ModelBase exposing (..)
 -- box renderers
@@ -12,26 +12,26 @@ import Dict exposing (Dict)
 -- TYPES
 
 
-type alias SyncModel =
+type alias DocModel =
   { topics : Dict Id Topic
   , assocs : Dict Id Assoc
   , boxes : Dict Id Box
   , rootBoxId : BoxId
   , itemSets : Dict Id ItemSet
   -- box renderers
-  , topicMap : TopicMapDef.SyncModel
-  , topicList : TopicListDef.SyncModel
+  , topicMap : TopicMapDef.DocModel
+  , topicList : TopicListDef.DocModel
   }
 
 
-bootstrap : BoxId -> SyncModel
-bootstrap rootBoxId =
+empty : BoxId -> DocModel
+empty rootBoxId =
   { topics = Dict.empty
   , assocs = Dict.empty
   , boxes = Dict.empty
   , rootBoxId = rootBoxId
   , itemSets = Dict.empty
   -- box renderers
-  , topicMap = TopicMapDef.initSync
-  , topicList = TopicListDef.initSync
+  , topicMap = TopicMapDef.empty
+  , topicList = TopicListDef.empty
   }
