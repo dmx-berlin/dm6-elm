@@ -7,7 +7,6 @@ import Dict
 import Dispatch exposing (dispatch)
 import Env exposing (Env)
 import Feature.Crdt as Crdt
-import Feature.CrdtDef as CrdtDef
 import Feature.Icon as Icon
 import Feature.Id as Id
 import Feature.Mouse as Mouse
@@ -22,16 +21,15 @@ import Model exposing (Model, Msg(..), LocalDocState)
 import ModelBase exposing (..)
 import Outcome exposing (..)
 import Renderer
-import Shared.Events as Events
 import TopicMap.Controller as TMC
 import TopicMap.TopicMap as TopicMap
+import View
 
 import Browser
-import Html exposing (Html, div, text, br)
-import Html.Attributes exposing (id, style)
+import Html exposing (text)
 import Json.Decode as D
 import Json.Encode as E
-import String exposing (fromInt, fromFloat)
+import String exposing (fromInt)
 
 
 
@@ -164,7 +162,7 @@ Database content is passed separately: local state and synced state. ### FIXDOC
 -}
 initModel : String -> String -> LocalDocState -> E.Value -> List Id -> Model
 initModel replicaId docId docState ops idPool =
-  case CrdtDef.decodeDoc ops replicaId of
+  case Crdt.decodeDoc ops replicaId of
     Just (doc, docModel) ->
       let
         model = Model.init docId docState doc docModel idPool
@@ -180,11 +178,11 @@ initModel replicaId docId docState ops idPool =
 
 
 {- GotDocument message handler: a document which does not yet exist locally (no ops, not local
-doc state) has arrived from server.
+doc state) has arrived from server. ### FIXDOC
 -}
 remoteDocument : String -> String -> E.Value -> String -> List Id -> (AppState, Cmd Msg)
 remoteDocument replicaId docId ops hash idPool =
-  case CrdtDef.decodeDoc ops replicaId of
+  case Crdt.decodeDoc ops replicaId of
     Just (doc, docModel) ->
       let
         docState = LocalDocState docModel.rootBoxId ToolDef.init -- TODO: init via query params?
@@ -260,114 +258,10 @@ view appState =
         Fetching _ _ _ _ ->
           []
         Running model ->
-          [ div
-              ( Events.globalMouseHandler
-                ++ appStyle
-              )
-              [ div
-                  headerStyle
-                  ( [ viewMapTitle model
-                    , viewSpacer
-                    ]
-                    ++ Tool.viewGlobalTools model
-                    ++ Search.viewSearchResult model -- TODO: move to "main" for scroll along?
-                  )
-              , div
-                  ( [ id "main" ]
-                    ++ mainStyle
-                  )
-                  ( [ dispatch.view model.boxId [] model ] -- boxPath = []
-                    ++ Tool.viewMapTools model
-                  )
-              ]
-          , viewMeasure model
-          ]
+          View.running model
         Error message ->
           [ text ("ERROR: " ++ message) ]
     )
-
-
-appStyle : Attrs Msg
-appStyle =
-  [ style "display" "flex"
-  , style "flex-direction" "column"
-  , style "height" "100%"
-  , style "font-family" C.mainFont
-  , style "user-select" "none"
-  , style "-webkit-user-select" "none" -- Safari still needs vendor prefix
-  ]
-
-
-headerStyle : Attrs Msg
-headerStyle =
-  [ style "display" "flex"
-  , style "align-items" "center"
-  , style "gap" "10px"
-  , style "height" <| fromInt C.appHeaderHeight ++ "px"
-  , style "padding" "0 10px"
-  , style "background-color" C.toolbarColor
-  ]
-
-
-viewMapTitle : Model -> Html Msg
-viewMapTitle model =
-  div
-    mapTitleStyle
-    [ text <| Box.mapTitle model ]
-
-
-mapTitleStyle : Attrs Msg
-mapTitleStyle =
-  [ style "font-size" "26px"
-  , style "font-weight" "bold"
-  , style "overflow" "hidden"
-  , style "text-overflow" "ellipsis"
-  , style "white-space" "nowrap"
-  ]
-
-
-viewSpacer : Html Msg
-viewSpacer =
-  div
-  [ style "flex-grow" "1" ]
-  []
-
-
-mainStyle : Attrs Msg
-mainStyle =
-  [ style "position" "relative"
-  , style "flex-grow" "1"
-  , style "overflow" "auto"
-  ]
-
-
-viewMeasure : Model -> Html Msg
-viewMeasure model =
-  div
-    ( [ id "measure" ]
-      ++ measureStyle
-    )
-    [ text model.text.measure
-    , br [] []
-    ]
-
-
-measureStyle : Attrs Msg
-measureStyle =
-  [ style "position" "fixed"
-  , style "visibility" "hidden"
-  , style "white-space" "pre-wrap"
-  , style "font-family" C.editorFont
-  , style "font-size" <| fromInt C.contentFontSize ++ "px"
-  , style "line-height" <| fromFloat C.topicLineHeight
-  , style "padding" <| fromInt C.topicDetailPadding ++ "px"
-  , style "width" <| fromInt C.topicDetailMaxWidth ++ "px"
-  , style "min-width" <| fromInt (C.topicSize.w - C.topicSize.h) ++ "px"
-  , style "max-width" "max-content"
-  , style "border-width" <| fromInt C.topicBorderWidth ++ "px"
-  , style "border-style" "solid"
-  , style "box-sizing" "border-box"
-  ]
 
 
 
@@ -410,22 +304,18 @@ update msg appState =
             Id msg_ -> Id.update msg_ env
             --
             GotDocument doc ->
-              let
-                _ = Console.logError "Main.update"
-                  "GotDocument at Running state -> not yet implemented" ""
-              in
-              env
-                |> Env.outcome -- ### TODO
+              model
+                |> Crdt.decodeDelta doc
             Scrolled pos ->
-              env
-                |> Env.map (setScroll pos)
-                |> Env.outcomeDir (Directives Store NoUndo)
+              model
+                |> setScroll pos
+                |> Outcome.withDir (Directives Store NoUndo)
             Cancel maybeTarget ->
               env
                 |> cancelUI maybeTarget
             NoOp ->
-              env
-                |> Env.outcome
+              model
+                |> Outcome.default
       in
       outcome
         |> Outcome.mergeCmd (Id.requestIds outcome.model)

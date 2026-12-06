@@ -1,6 +1,6 @@
-port module Feature.Crdt exposing (update, sub, encodeDoc, encodeDelta, setRootBoxId,
-  createTopic, setTopicIcon, setTopicText, setTopicViewSize, setTopicEditorSize, removeAssocId,
-  deleteTopic, createAssoc, deleteAssoc, createBox, createItemSet, addToItemSet,
+port module Feature.Crdt exposing (update, sub, encodeDoc, encodeDelta, decodeDoc, decodeDelta,
+  setRootBoxId, createTopic, setTopicIcon, setTopicText, setTopicViewSize, setTopicEditorSize,
+  removeAssocId, deleteTopic, createAssoc, deleteAssoc, createBox, createItemSet, addToItemSet,
   removeFromItemSet, addBoxTopic, setExpansion, setBoxRenderer, markUndoSingle, markUndoBegin,
   markUndoEnd, undo, redo, canUndo, canRedo, editResult)
 
@@ -45,14 +45,11 @@ update : CrdtDef.Msg -> Env -> Outcome
 update msg {model} =
   case msg of
     CrdtDef.OpsReceived ops ->
-      model.crdt.doc
-        |> Doc.decodeInto ops
-        |> result model
-        |> Outcome.withDir (Directives StoreOnly NoUndo)
+      decodeDelta ops model
 
 
 
---
+-- SYNCING / MERGING
 
 
 encodeDoc : Doc DocModel -> E.Value
@@ -66,6 +63,36 @@ encodeDelta ({crdt} as model) =
   , setLastStored (Doc.version crdt.doc) model
   )
 
+
+{- Creates new Doc from given ops and returns it, along with its materialzed form.
+-}
+decodeDoc : E.Value -> String -> Maybe (Doc DocModel, DocModel)
+decodeDoc ops replicaId =
+  (CrdtDef.initDoc replicaId)
+    |> Doc.decodeInto ops
+    |> Result.mapError (Console.logError "Feature.CrdtDef.decodeDoc" "Decode error")
+    |> Result.andThen
+        (\doc ->
+          Doc.read doc
+            |> Result.map (\docModel -> Just (doc, docModel))
+            |> Result.mapError
+              (Doc.readErrorToString
+                >> Console.logError "Feature.CrdtDef.decodeDoc" "Schema read error"
+              )
+        )
+    |> Result.toMaybe
+    |> Maybe.withDefault Nothing
+
+
+decodeDelta : E.Value -> Model -> Outcome
+decodeDelta ops model =
+  model.crdt.doc
+    |> Doc.decodeInto ops
+    |> result model
+    |> Outcome.withDir (Directives StoreOnly NoUndo)
+
+
+--
 
 setRootBoxId : BoxId -> Model -> Model
 setRootBoxId boxId model =

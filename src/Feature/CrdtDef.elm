@@ -1,4 +1,4 @@
-module Feature.CrdtDef exposing (Model, Msg(..), empty, init, decodeDoc, refs,
+module Feature.CrdtDef exposing (Model, Msg(..), empty, init, initDoc, refs,
   topicIconRef, topicTextRef, topicViewSizeRef, topicEditorSizeRef, topicAssocIdsRef,
   boxTopicsRef, expansionRef, boxRendererRef, itemSetItemsRef)
 
@@ -49,26 +49,6 @@ init doc =
 
 
 -- DOC CONSTRUCTION
-
-
-{- Creates new Doc from given ops and returns it, along with its materialzed form.
--}
-decodeDoc : E.Value -> String -> Maybe (Doc DocModel, DocModel)
-decodeDoc ops replicaId =
-  (initDoc replicaId)
-    |> Doc.decodeInto ops
-    |> Result.mapError (Console.logError "Feature.CrdtDef.decodeDoc" "Decode error")
-    |> Result.andThen
-        (\doc ->
-          Doc.read doc
-            |> Result.map (\docModel -> Just (doc, docModel))
-            |> Result.mapError
-              (Doc.readErrorToString
-                >> Console.logError "Feature.CrdtDef.decodeDoc" "Schema read error"
-              )
-        )
-    |> Result.toMaybe
-    |> Maybe.withDefault Nothing
 
 
 initDoc : String -> Doc DocModel
