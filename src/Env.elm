@@ -1,5 +1,5 @@
 module Env exposing (Env, Dispatch, Renderers, RendererLabel, map, autoSize, outcome,
-  outcomeCmd, outcomeDir, outcomeWith, toMct, withCmd, toCmd)
+  outcomeCmd, outcomeDir, outcomeWith, toMct, withCmd)
 
 import Model exposing (Model, Msg)
 import ModelBase exposing (..)
@@ -150,6 +150,7 @@ withCmd cmd env =
   (env.model, cmd)
 
 
+-- not used
 toCmd : (Model -> Cmd Msg) -> Env -> (Model, Cmd Msg)
 toCmd toCmd_ {model} =
   (model, toCmd_ model)

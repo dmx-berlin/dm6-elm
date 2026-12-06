@@ -1,5 +1,5 @@
 module Outcome exposing (Outcome, Directives, Storage(..), Undo(..), default, withDir, from,
-  fromDir, with, mapper, map, mergeCmd, mapMerge)
+  fromDir, mapper, map, mapDir, mergeCmd)
 
 import Model exposing (Model, Msg)
 
@@ -32,6 +32,10 @@ type Undo
   | NoUndo -- default
 
 
+
+-- PIPE GLUE
+
+
 -- Construct Outcome
 
 default : Model -> Outcome
@@ -54,6 +58,7 @@ fromDir directives (model, cmd) =
   Outcome model cmd directives
 
 
+-- not used
 with : (Model -> Cmd Msg) -> Directives -> Model -> Outcome
 with toCmd directives model =
   Outcome model (toCmd model) directives
@@ -69,8 +74,13 @@ mapper toOutcome (model, cmd) =
 -- Transform Outcome
 
 map : (Model -> Model) -> Outcome -> Outcome
-map transform ({model} as out) =
-  { out | model = transform model }
+map transform out =
+  { out | model = transform out.model }
+
+
+mapDir : (Directives -> Directives) -> Outcome -> Outcome
+mapDir transform out =
+  { out | directives = transform out.directives }
 
 
 mergeCmd : Cmd Msg -> Outcome -> Outcome
@@ -78,6 +88,7 @@ mergeCmd cmd out =
   { out | cmd = Cmd.batch [out.cmd, cmd] }
 
 
+-- not used
 mapMerge : (Model -> (Model, Cmd Msg)) -> Outcome -> Outcome
 mapMerge toMct out =
   let

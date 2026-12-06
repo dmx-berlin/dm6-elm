@@ -64,11 +64,11 @@ function getDocId(hash) {
 
 // Storage
 
-app.ports.store.subscribe(([doc, local]) => {
+app.ports.store.subscribe(([docId, docState, doc]) => {
   if (doc.kind !== 'ops') {
     throw '❌ store: invalid doc'
   }
-  store.put(doc, local)
+  store.put(docId, docState, doc)
 })
 
 app.ports.storeMeta.subscribe(docId => {

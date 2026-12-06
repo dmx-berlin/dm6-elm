@@ -1,5 +1,5 @@
-module Model exposing (Model, Msg(..), LaunchState, LocalDocState, empty, encode, decode,
-  init, cmd, with, map, mergeCmd, mapMerge, sendMessage)
+module Model exposing (Model, Msg(..), LocalDocState, empty, init, setBoxId, sendMessage,
+  cmd, with, map, mergeCmd)
 
 import DocModel exposing (DocModel)
 import ModelBase exposing (..)
@@ -19,14 +19,13 @@ import Feature.ToolDef as ToolDef
 
 import Crdt.Doc exposing (Doc)
 
-import Json.Decode as D
 import Json.Encode as E
 import Task
 
 
 
 {- Local state, not synced. ### FIXDOC
-A certain portion is persistent (see `encode` below), the remainder is transient.
+A certain portion is persistent (see `encodeDocState` below), the remainder is transient.
 Additionally holds a materialized form (`cache`) of the synced state.
 -}
 type alias Model =
@@ -110,16 +109,6 @@ type Msg
   | NoOp
 
 
-{- State compiled from environment (local DB, URL), for handing over to Elm initialization.
--}
-type alias LaunchState =
-  { replicaId : String
-  , docId : Maybe String            -- Not available for `Bootstrap`
-  , docState : Maybe LocalDocState  -- Not available for `Server` and `ServerBootstrap`
-  , doc : Maybe E.Value             -- Not available for `Server` and `ServerBootstrap`
-  }
-
-
 type alias LocalDocState =
   { boxId : BoxId
   , tool : ToolDef.Model
@@ -127,39 +116,26 @@ type alias LocalDocState =
 
 
 
--- JSON
+-- SWITCH SCREEN
 
 
-{- Encodes the Model portion to be stored in the "local" object store.
--}
-encode : Model -> E.Value
-encode model =
-  E.object
-    [ ("docId", E.string model.docId)
-    , ("boxId", encodeBoxId model.boxId)
-    -- feature modules
-    , ("tool", ToolDef.encode model.tool)
-    ]
+setBoxId : BoxId -> Model -> Model
+setBoxId boxId model =
+  { model | boxId = boxId }
 
 
-decode : E.Value -> Result D.Error LaunchState
-decode launchState =
-  let
-    launchStateDecoder =
-      D.map4 LaunchState
-        (D.field "replicaId" D.string)
-        (D.field "docId" (D.nullable D.string))
-        (D.field "docState" (D.nullable docStateDecoder))
-        (D.field "doc" (D.nullable D.value))
+
+-- SEND MESSAGE
 
 
-    docStateDecoder =
-      D.map2 LocalDocState
-        (D.field "boxId" boxIdDecoder)
-        (D.field "tool" ToolDef.decoder)
-  in
-  launchState
-    |> D.decodeValue launchStateDecoder
+sendMessage : msg -> Cmd msg
+sendMessage msg =
+  Task.succeed ()
+    |> Task.perform (always msg)
+
+
+
+-- PIPE GLUE
 
 
 -- Construct Model-Cmd tuple
@@ -186,14 +162,7 @@ mergeCmd cmd__ (model, cmd_) =
   (model, Cmd.batch [cmd_, cmd__])
 
 
+-- not used
 mapMerge : (Model -> Cmd Msg) -> (Model, Cmd Msg) -> (Model, Cmd Msg)
 mapMerge toCmd ((model, _) as mct) =
   mergeCmd (toCmd model) mct
-
-
--- Send message
-
-sendMessage : msg -> Cmd msg
-sendMessage msg =
-  Task.succeed ()
-    |> Task.perform (always msg)

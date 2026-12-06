@@ -18,7 +18,7 @@ import Feature.Sel as Sel
 import Feature.Text as Text
 import Feature.Tool as Tool
 import Feature.ToolDef as ToolDef
-import Model exposing (Model, Msg(..), LaunchState, LocalDocState)
+import Model exposing (Model, Msg(..), LocalDocState)
 import ModelBase exposing (..)
 import Outcome exposing (..)
 import Renderer
@@ -42,7 +42,7 @@ port initWebsocket : String -> Cmd msg -- "docId"
 
 port modelReady : () -> Cmd msg
 
-port store : (E.Value, E.Value) -> Cmd msg
+port store : (String, E.Value, E.Value) -> Cmd msg -- docId, docState, doc
 
 port storeMeta : String -> Cmd msg -- "docId"
 
@@ -60,8 +60,18 @@ port onScroll : (Point -> msg) -> Sub msg
 -- MAIN
 
 
+{- State compiled from environment (local DB, URL), for handing over to Elm initialization.
+-}
+type alias LaunchState =
+  { replicaId : String
+  , docId : Maybe String            -- Not available for `Bootstrap`
+  , docState : Maybe LocalDocState  -- Not available for `Server` and `ServerBootstrap`
+  , doc : Maybe E.Value             -- Not available for `Server` and `ServerBootstrap`
+  }
+
+
 type AppState
-  = Fetching String String (List Id) -- replicaId docId idPool
+  = Fetching String String String (List Id) -- replicaId docId hash idPool
   | Running Model
   | Error String -- message
 
@@ -84,7 +94,7 @@ main =
 
 init : (E.Value, String, List Id) -> (AppState, Cmd Msg)
 init (launchState, hash, idPool) =
-  case Model.decode launchState of
+  case decode launchState of
     Ok {replicaId, docId, docState, doc} ->
       case (docId, docState, doc) of
         (Just docId_, Just docState_, Just ops) ->
@@ -101,15 +111,15 @@ init (launchState, hash, idPool) =
             _ = Console.info "Main.init" "5️⃣ Empty doc"
           in
           idPool
-            |> bootstrapModel replicaId
-            |> bootstrapCmd hash
+            |> emptyModel replicaId
+            |> emptyCmd hash
             |> performOutcome
             |> Model.map Running
         (Just docId_, Nothing, Nothing) ->
           let
             _ = Console.info "Main.init" "2️⃣ Remote doc"
           in
-          ( Fetching replicaId docId_ idPool
+          ( Fetching replicaId docId_ hash idPool
           , initWebsocket docId_
           )
         _ ->
@@ -132,21 +142,21 @@ initCmd hash model =
     |> Outcome.mapper (Nav.init hash)
 
 
-bootstrapCmd : String -> Model -> Outcome
-bootstrapCmd hash model =
+emptyCmd : String -> Model -> Outcome
+emptyCmd hash model =
   model
     |> initCmd hash
     |> Outcome.mergeCmd (storeMeta model.docId)
     -- |> Outcome.withDir (Directives Store NoUndo) -- TODO: pushUrl stores anyways (next frame)
 
 
-documentCmd : Model -> Outcome
-documentCmd model =
+remoteCmd : String -> Model -> Outcome
+remoteCmd hash model =
   model
-    |> Outcome.withDir (Directives StoreDoc NoUndo)
+    |> Nav.init hash
     |> Outcome.mergeCmd (storeMeta model.docId)
-    -- TODO: initNav
     |> Outcome.mergeCmd (modelReady ())
+    |> Outcome.mapDir (always (Directives StoreDoc NoUndo)) -- override Nav.init directives
 
 
 {- Creates initial Model from database content.
@@ -172,23 +182,23 @@ initModel replicaId docId docState ops idPool =
 {- GotDocument message handler: a document which does not yet exist locally (no ops, not local
 doc state) has arrived from server.
 -}
-initDocument : String -> String -> E.Value -> List Id -> (AppState, Cmd Msg)
-initDocument replicaId docId ops idPool =
+remoteDocument : String -> String -> E.Value -> String -> List Id -> (AppState, Cmd Msg)
+remoteDocument replicaId docId ops hash idPool =
   case CrdtDef.decodeDoc ops replicaId of
     Just (doc, docModel) ->
       let
         docState = LocalDocState docModel.rootBoxId ToolDef.init -- TODO: init via query params?
         model = Model.init docId docState doc docModel idPool
         bytes = model |> Console.toString |> String.length |> fromInt
-        _ = Console.info "Main.initDocument" ("decoded model: " ++ bytes ++ " bytes")
+        _ = Console.info "Main.remoteDocument" ("decoded model: " ++ bytes ++ " bytes")
       in
       model
-        |> documentCmd
+        |> remoteCmd hash
         |> performOutcome
         |> Model.map Running
     Nothing ->
       let
-        _ = Console.fail "Main.initDocument" "Decoding CRDT document failed" ""
+        _ = Console.fail "Main.remoteDocument" "Decoding CRDT document failed" ""
       in
       (Error "Decoding CRDT document failed", Cmd.none)
 
@@ -196,21 +206,21 @@ initDocument replicaId docId ops idPool =
 {- Create initial Model when no database exists.
 Populate it with default content, that is root topic/box + renderer specific model.
 -}
-bootstrapModel : String -> List Id -> Model
-bootstrapModel replicaId idPool =
+emptyModel : String -> List Id -> Model
+emptyModel replicaId idPool =
   case idPool of
     docId :: rootId :: pool ->
       let
         documentId = "d-" ++ docId
         rootBoxId = BoxId (TopicId rootId)
-        _ = Console.info "Main.bootstrapModel"
+        _ = Console.info "Main.emptyModel"
           {replicaId = replicaId, docId = documentId, rootBoxId = rootId}
       in
       Model.empty replicaId documentId rootBoxId pool
         |> defaultContent rootBoxId
         |> TopicMap.defaultContent
     _ ->
-      Console.logError "Main.bootstrapModel" "Not enough IDs available" errorModel
+      Console.logError "Main.emptyModel" "Not enough IDs available" errorModel
 
 
 {- Creates default content for newly created empty document.
@@ -247,7 +257,7 @@ view appState =
   Browser.Document
     "DM6 Elm"
     ( case appState of
-        Fetching _ _ _ ->
+        Fetching _ _ _ _ ->
           []
         Running model ->
           [ div
@@ -373,10 +383,10 @@ update msg appState =
         _ -> Console.infoGroup msg
   in
   case appState of
-    Fetching replicaId docId idPool ->
+    Fetching replicaId docId hash idPool ->
       case msg of
         GotDocument doc ->
-          initDocument replicaId docId doc idPool
+          remoteDocument replicaId docId doc hash idPool
         _ ->
           let
             _ = Console.logError "Main.update" "Unexpected message" msg
@@ -401,7 +411,8 @@ update msg appState =
             --
             GotDocument doc ->
               let
-                _ = Console.info "Main.update" "while at Running state -> to be implemented"
+                _ = Console.logError "Main.update"
+                  "GotDocument at Running state -> not yet implemented" ""
               in
               env
                 |> Env.outcome -- ### TODO
@@ -468,7 +479,7 @@ performOutcomeWith prevModel {model, cmd, directives} =
       ( model__
       , Cmd.batch
           [ cmd
-          , store (doc, Model.encode model__)
+          , store (model__.docId, encodeDocState model__, doc)
           , if shouldSend then outgoing doc else Cmd.none
           ]
       )
@@ -514,3 +525,38 @@ cancelUIWith maybeTarget ({model} as env) =
 setScroll : Point -> Model -> Model
 setScroll pos model =
   TopicMap.setScroll model.boxId pos model
+
+
+
+-- JSON
+
+
+{- Encodes the Model's LocalDocState to be stored in the `local` store.
+-}
+encodeDocState : Model -> E.Value
+encodeDocState model =
+  E.object
+    [ ("boxId", encodeBoxId model.boxId)
+    -- feature modules
+    , ("tool", ToolDef.encode model.tool)
+    ]
+
+
+decode : E.Value -> Result D.Error LaunchState
+decode launchState =
+  let
+    launchStateDecoder =
+      D.map4 LaunchState
+        (D.field "replicaId" D.string)
+        (D.field "docId" (D.nullable D.string))
+        (D.field "docState" (D.nullable docStateDecoder))
+        (D.field "doc" (D.nullable D.value))
+
+
+    docStateDecoder =
+      D.map2 LocalDocState
+        (D.field "boxId" boxIdDecoder)
+        (D.field "tool" ToolDef.decoder)
+  in
+  launchState
+    |> D.decodeValue launchStateDecoder

@@ -1,6 +1,5 @@
 port module Feature.Nav exposing (sub, init, pushUrl, update)
 
-import Box
 import Console
 import Env exposing (Env)
 import Feature.NavDef as NavDef
@@ -35,13 +34,29 @@ sub =
 -- NAVIGATION
 
 
+type Hash
+  = Box BoxId
+  | Doc String -- docId
+  | NoHash
+
+
 init : String -> Model -> Outcome
 init hash model =
   let
     _ = Console.info "Main.initNav" hash
   in
-  case boxIdFromHash hash of
-    Just boxId ->
+  case readHash hash of
+    Doc docId ->
+      let
+        _ =
+          if docId /= model.docId then
+            Console.logError "Nav.init" "docId from URL does not match model" ""
+          else
+            ""
+      in
+      model
+        |> push
+    Box boxId ->
       if boxId == model.boxId then
         model
           |> Model.with setViewport
@@ -53,10 +68,9 @@ init hash model =
         in
         model
           |> setScreen boxId
-    Nothing ->
+    NoHash ->
       model
-        |> Model.with (pushUrl << .boxId)
-        |> Outcome.from
+        |> push
 
 
 {- Pushes a new box-URL. This results in rendering the given box fullscreen.
@@ -84,20 +98,33 @@ update msg env =
 
 hashChanged : String -> Env -> Outcome
 hashChanged hash ({model} as env) =
-  case boxIdFromHash hash of
-    Just boxId ->
+  case readHash hash of
+    Doc docId ->
+      let
+        _ = Console.logError "Nav.hashChanged" "Switching document not yet implemented" docId
+      in
+      model
+        |> Outcome.default -- ### TODO
+    Box boxId ->
       let
         _ = Console.info "Feature.Nav.hashChanged" boxId
       in
       env
         |> switchScreen boxId
-    Nothing ->
+    NoHash ->
       let
         _ = Console.info "Feature.Nav.hashChanged"
           ("No hash -> redirect to " ++ toBoxId model.boxId)
       in
-      env
-        |> Env.outcomeCmd (pushUrl model.boxId)
+      model
+        |> push
+
+
+push : Model -> Outcome
+push model =
+  model
+    |> Model.with (pushUrl << .boxId)
+    |> Outcome.from
 
 
 switchScreen : BoxId -> Env -> Outcome
@@ -116,7 +143,7 @@ switchScreen boxId env =
 setScreen : BoxId -> Model -> Outcome
 setScreen boxId model =
   model
-    |> Box.setFullscreen boxId
+    |> Model.setBoxId boxId
     |> Model.with setViewport
     |> Outcome.fromDir (Directives Store NoUndo)
 
@@ -139,16 +166,19 @@ setViewport model =
       Console.fail "Feature.Nav.setViewport" model.boxId Cmd.none
 
 
-boxIdFromHash : String -> Maybe BoxId
-boxIdFromHash hash =
+readHash : String -> Hash
+readHash hash =
   if String.isEmpty hash then
-    Nothing
+    NoHash
   else
     if String.startsWith "#" hash then
       let
-        boxId = String.dropLeft 1 hash
+        id = String.dropLeft 1 hash
       in
-      Just (BoxId (TopicId boxId))
+      if String.startsWith "d-" id then
+        Doc id
+      else
+        Box (BoxId (TopicId id))
     else
-      Console.logError "Feature.Nav.boxIdFromHash" ("\"" ++ hash ++ "\" is not a hash")
-        Nothing
+      Console.logError "Feature.Nav.readHash" ("\"" ++ hash ++ "\" is not a hash")
+        NoHash

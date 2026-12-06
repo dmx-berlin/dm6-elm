@@ -37,21 +37,17 @@ async function getDoc(id) {
   return doc
 }
 
-async function put(doc, local) {
-  console.log('🔸 store.put', doc, local)
+async function put(docId, docState, doc) {
+  console.log('🔸 store.put', doc, docState)
   const db = await dbPromise
   //
   // store local state
-  const localState = {
-    "boxId": local.boxId,
-    "tool": local.tool
-  }
-  db.put(localStore, localState, local.docId)
+  db.put(localStore, docState, docId)
   //
   // store doc
   const tx = db.transaction(opsStore, 'readwrite')
   doc.ops.forEach(op => {
-    const key = [local.docId, op.id[0], op.id[1]]
+    const key = [docId, op.id[0], op.id[1]]
     tx.store.put(op, key)     // use `put` (instead `add`) for idempotent persistence
   })
   return tx.done

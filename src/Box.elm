@@ -1,7 +1,7 @@
 module Box exposing (topicIds, assocIds, turnTopicIntoBox, create, createItemSet, init,
   addTopic, addAssoc, removeTopic, removeAssoc, deleteTopic, deleteAssoc, expansionOf,
   updateExpansion, rendererOf, setRenderer, hasItem, hasDeepTopic, mapTitle, isFullscreen,
-  setFullscreen, elemId, firstId, fromPath, topicCount, traverse)
+  elemId, firstId, fromPath, topicCount, traverse)
 
 import Assoc
 import Console
@@ -491,11 +491,6 @@ mapTitle model =
 isFullscreen : BoxId -> Model -> Bool
 isFullscreen boxId model =
   boxId == model.boxId
-
-
-setFullscreen : BoxId -> Model -> Model
-setFullscreen boxId model =
-  { model | boxId = boxId }
 
 
 elemId : String -> TopicId -> BoxPath -> String
