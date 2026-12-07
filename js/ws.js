@@ -1,3 +1,5 @@
+import store from './store'
+
 export default {
   init, send
 }
@@ -51,10 +53,13 @@ function connect() {
   const url = `${URL}?${params}`
   DEV && console.log('🔸 ws.connect', url)
   ws = new WebSocket(url)
-  ws.onopen = e => {
+  ws.onopen = async e => {
     DEV && console.log('🔸 ws.onopen')
     resolve()
     startHeartbeat()
+    // synchronization: send full document initially
+    const doc = await store.getDoc(docId)
+    send(doc)
   }
   ws.onmessage = e => {
     const message = JSON.parse(e.data)

@@ -35,10 +35,6 @@ wss.on('connection', async (socket, request) => {
 
   socket.docId = docId                // associate socket with document
 
-  // initial full document push
-  const doc = await getDoc(docId)
-  socket.send(JSON.stringify(doc))    // payload is String (not Buffer), force TEXT not required
-
   socket.on('message', data => {
     const env = JSON.parse(data)      // "envelope"
     console.log('incoming <-', env)
@@ -55,6 +51,10 @@ wss.on('connection', async (socket, request) => {
   socket.on('close', () => {
     console.log(`🔸 Peer disconnected (${wss.clients.size} total)`)
   })
+
+  // synchronization: push full document initially
+  const doc = await getDoc(docId)
+  socket.send(JSON.stringify(doc))    // payload is String (not Buffer), force TEXT not required
 })
 
 server.listen(PORT, HOST, () => {
@@ -105,6 +105,7 @@ async function store(docId, ops) {
   console.log('🔸 Storing %d ops', ops.length)
   const db = await dbPromise
   const tx = db.transaction(opsStore, 'readwrite')
-  ops.forEach(op => tx.store.add(op, [docId, op.id[0], op.id[1]]))
+  // use `put` (instead `add`) for idempotent persistence
+  ops.forEach(op => tx.store.put(op, [docId, op.id[0], op.id[1]]))
   return tx.done
 }

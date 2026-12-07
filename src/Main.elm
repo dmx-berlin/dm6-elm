@@ -36,13 +36,13 @@ import String exposing (fromInt)
 -- PORTS
 
 
-port initWebsocket : String -> Cmd msg -- "docId"
+port initWebsocket : String -> Cmd msg -- docId
 
 port modelReady : () -> Cmd msg
 
 port store : (String, E.Value, E.Value) -> Cmd msg -- docId, docState, doc
 
-port storeMeta : String -> Cmd msg -- "docId"
+port storeMeta : String -> Cmd msg -- docId
 
 port outgoing : E.Value -> Cmd msg
 
