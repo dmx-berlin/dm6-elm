@@ -64,17 +64,22 @@ encodeDelta ({crdt} as model) =
   )
 
 
-{- Creates new Doc from given ops and returns it, along with its materialzed form.
+{- Creates new Doc from given ops and returns it, along with both
+its materialzed form and the version of the empty foundation Doc.
 -}
-decodeDoc : E.Value -> String -> Maybe (Doc DocModel, DocModel)
+decodeDoc : E.Value -> String -> Maybe (Doc DocModel, DocModel, Version)
 decodeDoc ops replicaId =
-  (CrdtDef.initDoc replicaId)
+  let
+    emptyDoc = CrdtDef.initDoc replicaId
+    version = Doc.version emptyDoc
+  in
+  emptyDoc
     |> Doc.decodeInto ops
     |> Result.mapError (Console.logError "Feature.CrdtDef.decodeDoc" "Decode error")
     |> Result.andThen
         (\doc ->
           Doc.read doc
-            |> Result.map (\docModel -> Just (doc, docModel))
+            |> Result.map (\docModel -> Just (doc, docModel, version))
             |> Result.mapError
               (Doc.readErrorToString
                 >> Console.logError "Feature.CrdtDef.decodeDoc" "Schema read error"

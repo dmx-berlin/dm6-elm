@@ -35,6 +35,8 @@ wss.on('connection', async (socket, request) => {
 
   socket.docId = docId                // associate socket with document
 
+  // Note: register message handler *before* initial full document push (see below).
+  // Otherwise the server might miss the full document as pushed by *client*.
   socket.on('message', data => {
     const env = JSON.parse(data)      // "envelope"
     console.log('incoming <-', env)
@@ -52,7 +54,7 @@ wss.on('connection', async (socket, request) => {
     console.log(`🔸 Peer disconnected (${wss.clients.size} total)`)
   })
 
-  // synchronization: push full document initially
+  // synchronization: initial full document push
   const doc = await getDoc(docId)
   socket.send(JSON.stringify(doc))    // payload is String (not Buffer), force TEXT not required
 })

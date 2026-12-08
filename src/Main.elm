@@ -25,6 +25,8 @@ import TopicMap.Controller as TMC
 import TopicMap.TopicMap as TopicMap
 import View
 
+import Crdt.Doc as Doc
+
 import Browser
 import Html exposing (text)
 import Json.Decode as D
@@ -154,7 +156,7 @@ remoteCmd hash model =
     |> Nav.init hash
     |> Outcome.mergeCmd (storeMeta model.docId)
     |> Outcome.mergeCmd (modelReady ())
-    |> Outcome.mapDir (always (Directives StoreDoc NoUndo)) -- override Nav.init directives
+    |> Outcome.mapDir (always (Directives StoreOnly NoUndo)) -- override Nav.init directives
 
 
 {- Creates initial Model from database content.
@@ -163,9 +165,10 @@ Database content is passed separately: local state and synced state. ### FIXDOC
 initModel : String -> String -> LocalDocState -> E.Value -> List Id -> Model
 initModel replicaId docId docState ops idPool =
   case Crdt.decodeDoc ops replicaId of
-    Just (doc, docModel) ->
+    Just (doc, docModel, _) ->
       let
-        model = Model.init docId docState doc docModel idPool
+        lastStored = Doc.version doc
+        model = Model.init docId docState doc docModel lastStored idPool
         bytes = model |> Console.toString |> String.length |> fromInt
         _ = Console.info "Main.initModel" ("decoded model: " ++ bytes ++ " bytes")
       in
@@ -183,10 +186,10 @@ doc state) has arrived from server. ### FIXDOC
 remoteDocument : String -> String -> E.Value -> String -> List Id -> (AppState, Cmd Msg)
 remoteDocument replicaId docId ops hash idPool =
   case Crdt.decodeDoc ops replicaId of
-    Just (doc, docModel) ->
+    Just (doc, docModel, version) ->
       let
         docState = LocalDocState docModel.rootBoxId ToolDef.init -- TODO: init via query params?
-        model = Model.init docId docState doc docModel idPool
+        model = Model.init docId docState doc docModel version idPool
         bytes = model |> Console.toString |> String.length |> fromInt
         _ = Console.info "Main.remoteDocument" ("decoded model: " ++ bytes ++ " bytes")
       in
@@ -351,20 +354,15 @@ performOutcomeWith prevModel {model, cmd, directives} =
     performStorage : Model -> (Model, Cmd Msg)
     performStorage model_ =
       case directives.storage of
-        Store -> store_ model_ True True
-        StoreOnly -> store_ model_ True False
-        StoreDoc -> store_ model_ False False
+        Store -> store_ model_ True
+        StoreOnly -> store_ model_ False
         NoStore -> (model_, cmd)
 
 
-    store_ : Model -> Bool -> Bool -> (Model, Cmd Msg)
-    store_ model_ delta shouldSend =
+    store_ : Model -> Bool -> (Model, Cmd Msg)
+    store_ model_ shouldSend =
       let
-        (doc, model__) =
-          if delta then
-            Crdt.encodeDelta model_
-          else
-            (Crdt.encodeDoc model_.crdt.doc, model_)
+        (doc, model__) = Crdt.encodeDelta model_
       in
       ( model__
       , Cmd.batch

@@ -17,7 +17,7 @@ import Feature.SelDef as SelDef
 import Feature.TextDef as TextDef
 import Feature.ToolDef as ToolDef
 
-import Crdt.Doc exposing (Doc)
+import Crdt.Doc exposing (Doc, Version)
 
 import Json.Encode as E
 import Task
@@ -70,8 +70,8 @@ empty replicaId docId rootBoxId idPool =
 
 
 {- Create a Model from document content. -}
-init : String -> LocalDocState -> Doc DocModel -> DocModel -> List Id -> Model
-init docId docState doc docModel idPool =
+init : String -> LocalDocState -> Doc DocModel -> DocModel -> Version -> List Id -> Model
+init docId docState doc docModel lastStored idPool =
   Model
     docModel
     docId
@@ -81,7 +81,7 @@ init docId docState doc docModel idPool =
     TopicListDef.init
     -- feature modules
     (IdDef.init idPool)
-    (CrdtDef.init doc)
+    (CrdtDef.init doc lastStored)
     docState.tool
     TextDef.init
     MouseDef.init

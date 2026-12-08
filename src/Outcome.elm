@@ -21,7 +21,6 @@ type alias Directives =
 type Storage
   = Store -- store delta and send it to relay server
   | StoreOnly -- store delta, don't send anything
-  | StoreDoc -- store entire doc, don't send anything
   | NoStore -- default
 
 

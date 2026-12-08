@@ -36,13 +36,16 @@ type Msg
 
 empty : String -> Model
 empty replicaId =
-  init (initDoc replicaId)
+  let
+    doc = initDoc replicaId
+  in
+  init doc (Doc.version doc)
 
 
-init : Doc DocModel -> Model
-init doc =
+init : Doc DocModel -> Version -> Model
+init doc lastStored =
   { doc = doc
-  , lastStored = Doc.version doc
+  , lastStored = lastStored
   , undoBoundary = Nothing
   }
 
