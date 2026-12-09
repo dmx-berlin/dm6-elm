@@ -57,17 +57,8 @@ init hash model =
       model
         |> push
     Box boxId ->
-      if boxId == model.boxId then
-        model
-          |> Model.with setViewport
-          |> Outcome.from
-      else
-        let
-          _ = Console.info "Main.initNav"
-            ("Initial boxId is different from model (which is " ++ toBoxId model.boxId ++ ")")
-        in
-        model
-          |> setScreen boxId
+      model
+        |> setScreen boxId
     NoHash ->
       model
         |> push
@@ -134,7 +125,7 @@ switchScreen boxId env =
     |> \{model, cmd, directives} ->
         env
           |> Env.map (always model)
-          |> Env.autoSize
+          |> Env.autoSize -- TODO: move to setScreen? TopicMap rect padding?
           |> Env.withCmd (Model.sendMessage (Cancel Nothing))
           |> Model.mergeCmd cmd
           |> Outcome.fromDir directives -- ### FIXME: add "UndoReset" directive (not existent)
@@ -142,10 +133,24 @@ switchScreen boxId env =
 
 setScreen : BoxId -> Model -> Outcome
 setScreen boxId model =
-  model
-    |> Model.setBoxId boxId
-    |> Model.with setViewport
-    |> Outcome.fromDir (Directives Store NoUndo)
+  if boxId == model.boxId then
+    let
+      _ = Console.info "Main.setScreen"
+        ("boxId matches model already (" ++ toBoxId model.boxId ++ ") -> setViewport only")
+    in
+    model
+      |> Model.with setViewport
+      |> Outcome.from
+  else
+    let
+      _ = Console.info "Main.setScreen"
+        ("boxId is different from model (which is " ++ toBoxId model.boxId ++ ")")
+    in
+    model
+      |> Model.setBoxId boxId
+      |> Model.with setViewport
+      -- no send required, boxId is LocalDocState
+      |> Outcome.fromDir (Directives StoreOnly NoUndo)
 
 
 setViewport : Model -> Cmd Msg

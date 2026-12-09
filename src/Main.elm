@@ -147,7 +147,9 @@ emptyCmd hash model =
   model
     |> initCmd hash
     |> Outcome.mergeCmd (storeMeta model.docId)
-    -- |> Outcome.withDir (Directives Store NoUndo) -- TODO: pushUrl stores anyways (next frame)
+    -- store just created empty doc, override Nav.init directive (NoStore)
+    -- for sending rely on WebSocket's initial send ### FIXME: store/fetch-send synchronization?
+    |> Outcome.mapDir (always (Directives StoreOnly NoUndo))
 
 
 remoteCmd : String -> Model -> Outcome
