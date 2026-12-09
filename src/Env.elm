@@ -1,5 +1,5 @@
 module Env exposing (Env, Dispatch, Renderers, RendererLabel, map, autoSize, outcome,
-  outcomeCmd, outcomeDir, outcomeFrom, outcomeWith, toMct, withCmd, toCmd)
+  outcomeCmd, outcomeDir, outcomeWith, toMct, withCmd)
 
 import Model exposing (Model, Msg)
 import ModelBase exposing (..)
@@ -7,9 +7,6 @@ import Outcome exposing (..)
 
 import Html exposing (Html)
 
-
-
--- TYPES
 
 
 {-| The environment as passed by Main.update to respective module update functions (both box
@@ -20,6 +17,10 @@ type alias Env =
   { model : Model
   , dispatch : Dispatch
   }
+
+
+
+-- DISPATCH DEFINITION
 
 
 {-| The dispatcher "interface" as implemented by Dispatch.elm module.
@@ -86,7 +87,14 @@ type alias DragStop =
 
 
 
--- HELPER
+-- PIPE GLUE
+
+
+-- Transform Env
+
+map : (Model -> Model) -> Env -> Env
+map transform ({model} as env) =
+  { env | model = transform model }
 
 
 autoSize : Env -> Env
@@ -102,12 +110,7 @@ autoSize env =
     |> map autoSize_
 
 
-map : (Model -> Model) -> Env -> Env
-map transform ({model} as env) =
-  { env | model = transform model }
-
-
--- Outcome
+-- Construct Outcome
 
 outcome : Env -> Outcome
 outcome  env =
@@ -124,6 +127,7 @@ outcomeDir directives env =
   Outcome env.model Cmd.none directives
 
 
+-- Not used
 outcomeFrom : Cmd Msg -> Directives -> Env -> Outcome
 outcomeFrom cmd directives env =
   Outcome env.model cmd directives
@@ -134,7 +138,7 @@ outcomeWith toCmd_ directives {model} =
   Outcome model (toCmd_ model) directives
 
 
--- Model-Cmd tuple
+-- Construct Model-Cmd tuple
 
 toMct : Env -> (Model, Cmd Msg)
 toMct env =
@@ -146,6 +150,7 @@ withCmd cmd env =
   (env.model, cmd)
 
 
+-- not used
 toCmd : (Model -> Cmd Msg) -> Env -> (Model, Cmd Msg)
 toCmd toCmd_ {model} =
   (model, toCmd_ model)

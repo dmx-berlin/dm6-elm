@@ -1,5 +1,5 @@
 export default {
-  init, upgrade, getLocal, getDoc, put, clear
+  init, upgrade, getLocal, getDoc, put, putMeta, clear
 }
 
 const localStore = 'local'
@@ -17,33 +17,46 @@ function upgrade(db) {
   db.createObjectStore(opsStore)
 }
 
-async function getLocal() {
+// returns value from `local` store or null
+async function getLocal(key) {
   const db = await dbPromise
-  const local = await db.get(localStore, 'local') || null
-  console.log('🔸 store.getLocal', local)
-  return local
+  return await db.get(localStore, key) || null
 }
 
-async function getDoc() {
+async function getDoc(id) {
+  const range = IDBKeyRange.bound(
+    [id],       // Our key format: ["docId", seqNr, "replicaId"]. In IndexedDB key order
+    [id, []]    // numbers are lower than arrays, so every seqNr is lower than [].
+  )
   const db = await dbPromise
   const doc = {
     kind: 'ops',
-    ops: await db.getAll(opsStore)
+    ops: await db.getAll(opsStore, range)
   }
-  console.log('🔸 store.getDoc', doc)
+  console.log('🔸 store.getDoc', id, doc)
   return doc
 }
 
-async function put(local, doc) {
-  console.log('🔸 store.put', doc)
-  if (doc.kind !== 'ops') {
-    throw 'store.put: invalid doc'
-  }
+async function put(docId, docState, doc) {
+  console.log('🔸 store.put', doc, docState)
   const db = await dbPromise
-  db.put(localStore, local, 'local')
+  //
+  // store local state
+  db.put(localStore, docState, docId)
+  //
+  // store doc
   const tx = db.transaction(opsStore, 'readwrite')
-  doc.ops.forEach(op => tx.store.add(op, op.id))
+  doc.ops.forEach(op => {
+    const key = [docId, op.id[0], op.id[1]]
+    tx.store.put(op, key)     // use `put` (instead `add`) for idempotent persistence
+  })
   return tx.done
+}
+
+async function putMeta(docId) {
+  console.log('🔸 store.putMeta', docId)
+  const db = await dbPromise
+  db.put(localStore, docId, 'last-doc-id')
 }
 
 async function clear() {

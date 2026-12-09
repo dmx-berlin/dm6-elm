@@ -32,7 +32,7 @@ dragStart {model} =
       ( model
           |> setDragState (Just WaitForStartTime)
       , Cmd.batch
-          [ Outcome.command (Cancel (Just (T topicId, boxPath)))
+          [ Model.sendMessage (Cancel (Just (T topicId, boxPath)))
           , Task.perform (TopicMap << TopicMapDef.GotTime) Time.now
           ]
       )

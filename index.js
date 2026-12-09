@@ -1,8 +1,15 @@
 import { Elm } from './src/Main.elm'
 import image from './js/image'
 import store from './js/store'
+import ws from './js/ws'
 import zip from './js/zip'
 import { openDB } from 'idb'
+
+// ID generator
+
+const ID_LENGTH = 12
+const POOL_SIZE = 20    // should correspond with src/Config.elm `idPoolSize`
+const ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_."
 
 // IndexedDB
 
@@ -20,45 +27,127 @@ store.init(dbPromise)
 
 const app = Elm.Main.init({
   flags: [
-    await store.getLocal(),
-    await store.getDoc(),
-    location.hash
+    await launchState(),
+    location.hash,
+    idGenerator()
   ]
 })
 
 image.init(app, dbPromise)
 zip.init(app)
 
+async function launchState() {
+  const docIdFromUrl = getDocId(location.hash)
+  const docIdFromDB = await store.getLocal('last-doc-id')
+
+  let replicaId = sessionStorage.getItem('replica-id')
+  if (!replicaId) {
+    replicaId = 'r-' + randomId()
+    sessionStorage.setItem('replica-id', replicaId)
+  }
+  const docId = docIdFromUrl || docIdFromDB     // may be null
+  const docState = docId ? await store.getLocal(docId) : null
+  const doc = docState ? await store.getDoc(docId) : null
+
+  return {
+    replicaId, docId, docState, doc
+  }
+}
+
+// returns docId (string) or undefined
+function getDocId(hash) {
+  const val = hash.substr(1)
+  if (val.startsWith('d-')) {
+    return val
+  }
+}
+
 // Storage
 
-app.ports.storeModel.subscribe(([local, doc]) => {
-  store.put(local, doc)
+app.ports.store.subscribe(([docId, docState, doc]) => {
+  if (doc.kind !== 'ops') {
+    throw '❌ store: invalid doc'
+  }
+  store.put(docId, docState, doc)
 })
 
-// Scrolling
-
-app.ports.domReady.subscribe(() => {
-  requestAnimationFrame(() => {
-    const main = document.getElementById('main')
-    let timer
-    main.addEventListener('scroll', () => {
-      clearTimeout(timer)
-      timer = setTimeout(() => {
-        app.ports.onScroll.send({
-          x: Math.round(main.scrollLeft),
-          y: Math.round(main.scrollTop)
-        })
-      }, 200)   // debounce 200ms
-    }, {passive: true})
-  })
+app.ports.storeMeta.subscribe(docId => {
+  store.putMeta(docId)
 })
 
-// Routing
+// WebSocket
+
+app.ports.initWebsocket.subscribe(docId => {
+  ws.init(docId, messageHandler)
+})
+
+// Sync
+
+app.ports.outgoing.subscribe(doc => {
+  if (doc.kind !== 'ops') {
+    throw '❌ outgoing: invalid doc'
+  }
+  ws.send(doc)
+})
+
+// Model-ready ### TODO: revise
+
+app.ports.modelReady.subscribe(() => {
+  requestAnimationFrame(registerScrollHandler)
+})
+
+function messageHandler(env) {
+  if (env.kind === 'ops') {
+    app.ports.incoming.send(env)
+  } else if (env.kind === 'doc') {
+    env.kind = 'ops'
+    app.ports.incomingDoc.send(env)
+  } else {
+    throw `❌ Invalid incoming message (kind="${env.kind}")`
+  }
+}
+
+function registerScrollHandler() {
+  const main = document.getElementById('main')
+  let timer
+  main.addEventListener('scroll', () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      app.ports.onScroll.send({
+        x: Math.round(main.scrollLeft),
+        y: Math.round(main.scrollTop)
+      })
+    }, 200)   // debounce 200ms
+  }, {passive: true})
+}
+
+// Navigation
 
 window.addEventListener('hashchange', () => {
   app.ports.onHashChange.send(location.hash)
 })
 
-app.ports.setHash.subscribe(function (hash) {
-  location.hash = hash    // creates history entries
+app.ports.setHash.subscribe(hash => {
+  location.hash = hash    // creates browser history entry
 })
+
+app.ports.reload.subscribe(() => {
+  location.reload()
+})
+
+// Random IDs
+
+app.ports.idGenerator.subscribe(idCount => {
+  app.ports.gotIds.send(
+    idGenerator(idCount)
+  )
+})
+
+function idGenerator(idCount = POOL_SIZE) {
+  return Array.from({length: idCount}, randomId)
+}
+
+function randomId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH))
+  return Array.from(bytes, b => ALPHA[b & 63]).join("")
+}

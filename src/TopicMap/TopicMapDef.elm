@@ -1,5 +1,5 @@
-module TopicMap.TopicMapDef exposing (Model, SyncModel, TopicMap, MapTopic, DragState(..),
-  DragMode(..), GeometryBuffer, Msg(..), init, initSync, topicMapsDict, topicMapDoc,
+module TopicMap.TopicMapDef exposing (Model, DocModel, TopicMap, MapTopic, DragState(..),
+  DragMode(..), GeometryBuffer, Msg(..), init, empty, topicMapsDict, topicMapDoc,
   mapTopicsDict, mapTopicDoc)
 
 import Feature.CrdtBase exposing (..)
@@ -19,7 +19,7 @@ type alias Model =
   }
 
 
-type alias SyncModel =
+type alias DocModel =
   Dict Id TopicMap
 
 
@@ -29,8 +29,8 @@ init =
   }
 
 
-initSync : SyncModel
-initSync =
+empty : DocModel
+empty =
   Dict.empty
 
 

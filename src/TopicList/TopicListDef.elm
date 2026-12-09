@@ -1,5 +1,5 @@
-module TopicList.TopicListDef exposing (Model, SyncModel, TopicList, DropMode(..), Targets,
-  init, initSync, topicListsDict, topicListDoc)
+module TopicList.TopicListDef exposing (Model, DocModel, TopicList, DropMode(..), Targets,
+  init, empty, topicListsDict, topicListDoc)
 
 import Feature.CrdtBase exposing (..)
 import ModelBase exposing (..)
@@ -22,7 +22,7 @@ type alias Model =
   }
 
 
-type alias SyncModel =
+type alias DocModel =
   Dict Id TopicList
 
 
@@ -33,8 +33,8 @@ init =
   }
 
 
-initSync : SyncModel
-initSync =
+empty : DocModel
+empty =
   Dict.empty
 
 

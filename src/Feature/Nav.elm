@@ -1,6 +1,5 @@
-port module Feature.Nav exposing (sub, update, setViewport, pushUrl, boxIdFromHash)
+port module Feature.Nav exposing (sub, init, pushUrl, update)
 
-import Box
 import Console
 import Env exposing (Env)
 import Feature.NavDef as NavDef
@@ -21,6 +20,8 @@ port setHash : String -> Cmd msg
 
 port onHashChange : (String -> msg) -> Sub msg
 
+port reload : () -> Cmd msg
+
 
 
 -- SUBSCRIPTIONS
@@ -29,6 +30,51 @@ port onHashChange : (String -> msg) -> Sub msg
 sub : Sub Msg
 sub =
   onHashChange (Nav << NavDef.HashChanged)
+
+
+
+-- NAVIGATION
+
+
+type Hash
+  = Box BoxId
+  | Doc String -- docId
+  | NoHash
+
+
+init : String -> Model -> Outcome
+init hash model =
+  let
+    _ = Console.info "Feature.Nav.init" hash
+  in
+  case readHash hash of
+    Doc docId ->
+      let
+        _ =
+          if docId /= model.docId then
+            Console.logError "Feature.Nav.init" "docId from URL does not match model" ""
+          else
+            ""
+      in
+      model
+        |> push
+    Box boxId ->
+      model
+        |> setScreen boxId
+    NoHash ->
+      model
+        |> push
+
+
+{- Pushes a new box-URL. This results in rendering the given box fullscreen.
+Eventually the model.boxId will be updated, as a *result* of the route change.
+-}
+pushUrl : BoxId -> Cmd Msg
+pushUrl boxId =
+  let
+    _ = Console.info "Feature.Nav.pushUrl" boxId
+  in
+  setHash (toBoxId boxId)
 
 
 
@@ -45,35 +91,65 @@ update msg env =
 
 hashChanged : String -> Env -> Outcome
 hashChanged hash ({model} as env) =
-  case boxIdFromHash hash of
-    Just boxId ->
+  case readHash hash of
+    Doc docId ->
+      model
+        |> Outcome.withCmd (reload ())
+    Box boxId ->
       let
         _ = Console.info "Feature.Nav.hashChanged" boxId
       in
       env
-        |> setFullscreen boxId
-        |> Outcome.fromDir (Directives Store NoUndo) -- ### TODO: was "Reset"
-    Nothing ->
+        |> switchScreen boxId
+    NoHash ->
       let
         _ = Console.info "Feature.Nav.hashChanged"
           ("No hash -> redirect to " ++ toBoxId model.boxId)
       in
-      env
-        |> Env.outcomeCmd (pushUrl model.boxId)
+      model
+        |> push
 
 
-setFullscreen : BoxId -> Env -> (Model, Cmd Msg)
-setFullscreen boxId env =
-  env
-    |> Env.map (Box.setFullscreen boxId)
-    |> Env.autoSize
-    |> Env.toCmd
-      (\model ->
-        Cmd.batch
-          [ setViewport model
-          , Outcome.command (Cancel Nothing)
-          ]
-      )
+push : Model -> Outcome
+push model =
+  model
+    |> Model.with (pushUrl << .boxId)
+    |> Outcome.from
+
+
+switchScreen : BoxId -> Env -> Outcome
+switchScreen boxId env =
+  env.model
+    |> setScreen boxId
+    |> \{model, cmd, directives} ->
+        env
+          |> Env.map (always model)
+          |> Env.autoSize -- TODO: move to setScreen? TopicMap rect padding?
+          |> Env.withCmd (Model.sendMessage (Cancel Nothing))
+          |> Model.mergeCmd cmd
+          |> Outcome.fromDir directives -- ### FIXME: add "UndoReset" directive (not existent)
+       
+
+setScreen : BoxId -> Model -> Outcome
+setScreen boxId model =
+  if boxId == model.boxId then
+    let
+      _ = Console.info "Feature.Nav.setScreen"
+        ("boxId matches model (" ++ toBoxId model.boxId ++ ") -> setViewport only")
+    in
+    model
+      |> Model.with setViewport
+      |> Outcome.from
+  else
+    let
+      _ = Console.info "Feature.Nav.setScreen"
+        ("boxId is different from model (which is " ++ toBoxId model.boxId ++ ")")
+    in
+    model
+      |> Model.setBoxId boxId
+      |> Model.with setViewport
+      -- no send required, boxId is LocalDocState
+      |> Outcome.fromDir (Directives StoreOnly NoUndo)
 
 
 setViewport : Model -> Cmd Msg
@@ -94,27 +170,19 @@ setViewport model =
       Console.fail "Feature.Nav.setViewport" model.boxId Cmd.none
 
 
-{- Pushes a new box-URL. This results in rendering the given box fullscreen.
-Eventually the model.boxId will be updated, as a *result* of the route change.
--}
-pushUrl : BoxId -> Cmd Msg
-pushUrl boxId =
-  let
-    _ = Console.info "Feature.Nav.pushUrl" boxId
-  in
-  setHash ("#" ++ toBoxId boxId)
-
-
-boxIdFromHash : String -> Maybe BoxId
-boxIdFromHash hash =
+readHash : String -> Hash
+readHash hash =
   if String.isEmpty hash then
-    Nothing
+    NoHash
   else
     if String.startsWith "#" hash then
       let
-        boxId = String.dropLeft 1 hash
+        id = String.dropLeft 1 hash
       in
-      Just (BoxId (TopicId boxId))
+      if String.startsWith "d-" id then
+        Doc id
+      else
+        Box (BoxId (TopicId id))
     else
-      Console.logError "Feature.Nav.boxIdFromHash" ("\"" ++ hash ++ "\" is not a hash")
-        Nothing
+      Console.logError "Feature.Nav.readHash" ("\"" ++ hash ++ "\" is not a hash")
+        NoHash

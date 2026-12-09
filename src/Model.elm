@@ -1,7 +1,8 @@
-module Model exposing (Model, Msg(..), bootstrap, encode, decode, init, map, cmd, mergeCmd)
+module Model exposing (Model, Msg(..), LocalDocState, empty, init, setBoxId, sendMessage,
+  cmd, with, map, mergeCmd)
 
+import DocModel exposing (DocModel)
 import ModelBase exposing (..)
-import SyncModel exposing (SyncModel)
 -- box renderers
 import TopicList.TopicListDef as TopicListDef
 import TopicMap.TopicMapDef as TopicMapDef
@@ -16,26 +17,26 @@ import Feature.SelDef as SelDef
 import Feature.TextDef as TextDef
 import Feature.ToolDef as ToolDef
 
-import Crdt.Doc exposing (Doc) -- TODO: drop
+import Crdt.Doc exposing (Doc, Version)
 
-import Json.Decode as D
-import Json.Decode.Pipeline exposing (required, hardcoded)
 import Json.Encode as E
+import Task
 
 
 
 {- Local state, not synced. ### FIXDOC
-A certain portion is persistent (see `encode` below), the remainder is transient.
+A certain portion is persistent (see `encodeDocState` below), the remainder is transient.
 Additionally holds a materialized form (`cache`) of the synced state.
 -}
 type alias Model =
-  { cache : SyncModel -- the materialized CRDT document, for reading
-  , replicaId : String
+  { cache : DocModel -- the materialized CRDT document, for reading
+  , docId : String -- ID of the CRDT document being edited
   , boxId : BoxId -- the box rendered fullscreen
   -- box renderers
   , topicMap : TopicMapDef.Model
   , topicList : TopicListDef.Model
   -- feature modules
+  , id : IdDef.Model
   , crdt : CrdtDef.Model
   , tool : ToolDef.Model
   , text : TextDef.Model
@@ -43,36 +44,57 @@ type alias Model =
   , search : SearchDef.Model
   , icon : IconDef.Model
   , selection : SelDef.Model
-  , id : IdDef.Model
   }
 
 
-{- Creates the initial empty Model when no DB exists.
+{- Create a Model for an empty document.
 -}
-bootstrap : String -> TopicId -> Model
-bootstrap replicaId rootTopicId =
-  { cache = SyncModel.bootstrap
-  , replicaId = replicaId
-  , boxId = BoxId rootTopicId
+empty : String -> String -> BoxId -> List Id -> Model
+empty replicaId docId rootBoxId idPool =
+  { cache = DocModel.empty rootBoxId
+  , docId = docId
+  , boxId = rootBoxId
   -- box renderers
   , topicMap = TopicMapDef.init
   , topicList = TopicListDef.init
   -- feature modules
-  , crdt = CrdtDef.bootstrap replicaId
+  , id = IdDef.init idPool
+  , crdt = CrdtDef.empty replicaId
   , tool = ToolDef.init
   , text = TextDef.init
   , mouse = MouseDef.init
   , search = SearchDef.init
   , icon = IconDef.init
   , selection = SelDef.init
-  , id = IdDef.init
   }
+
+
+{- Create a Model from document content. -}
+init : String -> LocalDocState -> Doc DocModel -> DocModel -> Version -> List Id -> Model
+init docId docState doc docModel lastStored idPool =
+  Model
+    docModel
+    docId
+    docState.boxId
+    -- box renderers
+    TopicMapDef.init
+    TopicListDef.init
+    -- feature modules
+    (IdDef.init idPool)
+    (CrdtDef.init doc lastStored)
+    docState.tool
+    TextDef.init
+    MouseDef.init
+    SearchDef.init
+    IconDef.init
+    SelDef.init
 
 
 type Msg
   -- box renderers
   = TopicMap TopicMapDef.Msg
   -- feature modules
+  | Crdt CrdtDef.Msg
   | Tool ToolDef.Msg
   | Text TextDef.Msg
   | Mouse MouseDef.Msg
@@ -81,86 +103,66 @@ type Msg
   | Nav NavDef.Msg
   | Id IdDef.Msg
   --
-  | Bootstrap String (List Id) -- initial URL #hash, initial ID pool
+  | GotDocument E.Value
   | Scrolled Point
   | Cancel (Maybe Target)
   | NoOp
 
 
-
--- JSON
-
-
-{- Content of the "local" object store.
--}
-type alias LocalModel =
-  { replicaId : String
-  , boxId : BoxId
-  , toolModel : ToolDef.Model
+type alias LocalDocState =
+  { boxId : BoxId
+  , tool : ToolDef.Model
   }
 
 
-{- Encodes the Model portion to be stored in the "local" object store.
--}
-encode : Model -> E.Value
-encode model =
-  E.object
-    [ ("replicaId", E.string model.replicaId)
-    , ("boxId", encodeBoxId model.boxId)
-    -- feature modules
-    , ("tool", ToolDef.encode model.tool)
-    ]
+
+-- SWITCH SCREEN
 
 
-{- Decodes the content of the "local" object store.
--}
-decode : E.Value -> Result D.Error LocalModel
-decode local =
-  let
-    localDecoder =
-      D.map3 LocalModel
-        (D.field "replicaId" D.string)
-        (D.field "boxId" boxIdDecoder)
-        (D.field "tool" ToolDef.decoder)
-  in
-  local
-    |> D.decodeValue localDecoder
-
-
-init : LocalModel -> (Doc SyncModel, SyncModel) -> Model
-init local (doc, docModel) =
-  Model
-    docModel
-    local.replicaId
-    local.boxId
-    -- box renderers
-    TopicMapDef.init
-    TopicListDef.init
-    -- feature modules
-    (CrdtDef.init doc)
-    local.toolModel
-    TextDef.init
-    MouseDef.init
-    SearchDef.init
-    IconDef.init
-    SelDef.init
-    IdDef.init
+setBoxId : BoxId -> Model -> Model
+setBoxId boxId model =
+  { model | boxId = boxId }
 
 
 
--- Model-Cmd tuple
+-- SEND MESSAGE
 
 
-map : (Model -> Model) -> (Model, Cmd Msg) -> (Model, Cmd Msg)
-map transform (model, cmd_) =
-  (transform model, cmd_)
+sendMessage : msg -> Cmd msg
+sendMessage msg =
+  Task.succeed ()
+    |> Task.perform (always msg)
 
+
+
+-- PIPE GLUE
+
+
+-- Construct Model-Cmd tuple
 
 cmd : Cmd Msg -> Model -> (Model, Cmd Msg)
 cmd cmd_ model =
   (model, cmd_)
 
 
+with : (Model -> Cmd Msg) -> Model -> (Model, Cmd Msg)
+with toCmd model =
+  (model, toCmd model)
+
+
+-- Transform Model-Cmd tuple
+
+map : (Model -> a) -> (Model, Cmd Msg) -> (a, Cmd Msg)
+map transform (model, cmd_) =
+  (transform model, cmd_)
+
+
 mergeCmd : Cmd Msg -> (Model, Cmd Msg) -> (Model, Cmd Msg)
-mergeCmd cmd2 (model, cmd1) =
-  (model, Cmd.batch [ cmd1, cmd2 ])
+mergeCmd cmd__ (model, cmd_) =
+  (model, Cmd.batch [cmd_, cmd__])
+
+
+-- not used
+mapMerge : (Model -> Cmd Msg) -> (Model, Cmd Msg) -> (Model, Cmd Msg)
+mapMerge toCmd ((model, _) as mct) =
+  mergeCmd (toCmd model) mct

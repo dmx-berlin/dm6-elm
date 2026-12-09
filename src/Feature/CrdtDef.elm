@@ -1,12 +1,12 @@
-module Feature.CrdtDef exposing (Model, bootstrap, init, decodeDoc, refs,
+module Feature.CrdtDef exposing (Model, Msg(..), empty, init, initDoc, refs,
   topicIconRef, topicTextRef, topicViewSizeRef, topicEditorSizeRef, topicAssocIdsRef,
   boxTopicsRef, expansionRef, boxRendererRef, itemSetItemsRef)
 
 import Console
+import DocModel exposing (DocModel)
 import Feature.CrdtBase exposing (..)
 import ModelBase exposing (..)
 import Renderer exposing (Renderer)
-import SyncModel exposing (SyncModel)
 -- box renderers
 import TopicMap.TopicMapDef as TopicMapDef exposing (TopicMap)
 import TopicList.TopicListDef as TopicListDef exposing (TopicList)
@@ -24,44 +24,37 @@ import Json.Encode as E
 
 
 type alias Model =
-  { doc : Doc SyncModel
+  { doc : Doc DocModel
   , lastStored : Version
   , undoBoundary : Maybe Version
   }
 
 
-bootstrap : String -> Model
-bootstrap replicaId =
-  init (initDoc replicaId)
+type Msg
+  = OpsReceived E.Value
 
 
-init : Doc SyncModel -> Model
-init doc =
+empty : String -> Model
+empty replicaId =
+  let
+    doc = initDoc replicaId
+  in
+  init doc (Doc.version doc)
+
+
+init : Doc DocModel -> Version -> Model
+init doc lastStored =
   { doc = doc
-  , lastStored = Doc.version doc
+  , lastStored = lastStored
   , undoBoundary = Nothing
   }
 
 
-decodeDoc : E.Value -> String -> Maybe (Doc SyncModel, SyncModel)
-decodeDoc ops replicaId =
-  (initDoc replicaId)
-    |> Doc.decodeInto ops
-    |> Result.mapError (Console.logError "Feature.CrdtDef.decodeDoc" "Decode error")
-    |> Result.andThen
-        (\doc ->
-          Doc.read doc
-            |> Result.map (\docModel -> Just (doc, docModel))
-            |> Result.mapError
-              (Doc.readErrorToString
-                >> Console.logError "Feature.CrdtDef.decodeDoc" "Schema read error"
-              )
-        )
-    |> Result.toMaybe
-    |> Maybe.withDefault Nothing
+
+-- DOC CONSTRUCTION
 
 
-initDoc : String -> Doc SyncModel
+initDoc : String -> Doc DocModel
 initDoc replicaId =
   C.init (Crdt.Id.replica replicaId) modelDoc.schema
 
@@ -71,22 +64,22 @@ initDoc replicaId =
 
 
 type alias ModelDoc =
-  { topics : C.Ref SyncModel (C.DictK C.Nested Topic) (Dict Id Topic)
-  , assocs : C.Ref SyncModel (C.DictK C.Nested Assoc) (Dict Id Assoc)
-  , boxes : C.Ref SyncModel (C.DictK C.Nested Box) (Dict Id Box)
-  , rootBoxId : C.Ref SyncModel (C.Variants BoxId) BoxId
-  , itemSets : C.Ref SyncModel (C.DictK C.Nested ItemSet) (Dict Id ItemSet)
+  { topics : C.Ref DocModel (C.DictK C.Nested Topic) (Dict Id Topic)
+  , assocs : C.Ref DocModel (C.DictK C.Nested Assoc) (Dict Id Assoc)
+  , boxes : C.Ref DocModel (C.DictK C.Nested Box) (Dict Id Box)
+  , rootBoxId : C.Ref DocModel (C.Variants BoxId) BoxId
+  , itemSets : C.Ref DocModel (C.DictK C.Nested ItemSet) (Dict Id ItemSet)
   -- box renderers
-  , topicMap : C.Ref SyncModel (C.DictK C.Nested TopicMap) (Dict Id TopicMap)
-  , topicList : C.Ref SyncModel (C.DictK C.Nested TopicList) (Dict Id TopicList)
+  , topicMap : C.Ref DocModel (C.DictK C.Nested TopicMap) (Dict Id TopicMap)
+  , topicList : C.Ref DocModel (C.DictK C.Nested TopicList) (Dict Id TopicList)
   --
-  , schema : C.Schema C.Nested SyncModel
+  , schema : C.Schema C.Nested DocModel
   }
 
 
 modelDoc : ModelDoc
 modelDoc =
-  C.record SyncModel ModelDoc
+  C.record DocModel ModelDoc
     |> C.field "topics" .topics topicsDict
     |> C.field "assocs" .assocs assocsDict
     |> C.field "boxes" .boxes boxesDict
@@ -109,8 +102,8 @@ topicsDict :
     (C.DictK C.Nested Topic) (Dict Id Topic)
     { key :
         Id
-          -> C.Ref SyncModel (C.DictK C.Nested Topic) (Dict Id Topic)
-          -> C.Ref SyncModel C.Nested Topic
+          -> C.Ref DocModel (C.DictK C.Nested Topic) (Dict Id Topic)
+          -> C.Ref DocModel C.Nested Topic
     }
 topicsDict =
   C.dict topicDoc
@@ -121,8 +114,8 @@ assocsDict :
     (C.DictK C.Nested Assoc) (Dict Id Assoc)
     { key :
         Id
-          -> C.Ref SyncModel (C.DictK C.Nested Assoc) (Dict Id Assoc)
-          -> C.Ref SyncModel C.Nested Assoc
+          -> C.Ref DocModel (C.DictK C.Nested Assoc) (Dict Id Assoc)
+          -> C.Ref DocModel C.Nested Assoc
     }
 assocsDict =
   C.dict assocDoc
@@ -133,8 +126,8 @@ boxesDict :
     (C.DictK C.Nested Box) (Dict Id Box)
     { key :
         Id
-          -> C.Ref SyncModel (C.DictK C.Nested Box) (Dict Id Box)
-          -> C.Ref SyncModel C.Nested Box
+          -> C.Ref DocModel (C.DictK C.Nested Box) (Dict Id Box)
+          -> C.Ref DocModel C.Nested Box
     }
 boxesDict =
   C.dict boxDoc
@@ -145,8 +138,8 @@ itemSetsDict :
     (C.DictK C.Nested ItemSet) (Dict Id ItemSet)
     { key :
         Id
-          -> C.Ref SyncModel (C.DictK C.Nested ItemSet) (Dict Id ItemSet)
-          -> C.Ref SyncModel C.Nested ItemSet
+          -> C.Ref DocModel (C.DictK C.Nested ItemSet) (Dict Id ItemSet)
+          -> C.Ref DocModel C.Nested ItemSet
     }
 itemSetsDict =
   C.dict itemSetDoc
@@ -156,43 +149,43 @@ itemSetsDict =
 -- REF COMPOSITION
 
 
-topicRef : Id -> C.Ref SyncModel C.Nested Topic
+topicRef : Id -> C.Ref DocModel C.Nested Topic
 topicRef id =
   refs.topics
     |> topicsDict.key id
 
 
-topicIconRef : Id -> C.Ref SyncModel (C.Variants (Maybe Icon)) (Maybe Icon)
+topicIconRef : Id -> C.Ref DocModel (C.Variants (Maybe Icon)) (Maybe Icon)
 topicIconRef id =
   topicRef id
     |> C.at topicDoc.icon
 
 
-topicTextRef : Id -> C.Ref SyncModel C.Settable String
+topicTextRef : Id -> C.Ref DocModel C.Settable String
 topicTextRef id =
   topicRef id
     |> C.at topicDoc.text
 
 
-topicSizeRef : Id -> C.Ref SyncModel C.Nested TextSize
+topicSizeRef : Id -> C.Ref DocModel C.Nested TextSize
 topicSizeRef id =
   topicRef id
     |> C.at topicDoc.size
 
 
-topicViewSizeRef : Id -> C.Ref SyncModel C.Nested Size
+topicViewSizeRef : Id -> C.Ref DocModel C.Nested Size
 topicViewSizeRef id =
   topicSizeRef id
     |> C.at textSizeDoc.view
 
 
-topicEditorSizeRef : Id -> C.Ref SyncModel C.Nested Size
+topicEditorSizeRef : Id -> C.Ref DocModel C.Nested Size
 topicEditorSizeRef id =
   topicSizeRef id
     |> C.at textSizeDoc.editor
 
 
-topicAssocIdsRef : Id -> C.Ref SyncModel (C.ListK C.Fixed (C.Variants AssocId) AssocId)
+topicAssocIdsRef : Id -> C.Ref DocModel (C.ListK C.Fixed (C.Variants AssocId) AssocId)
                                                                                   (List AssocId)
 topicAssocIdsRef id =
   topicRef id
@@ -201,43 +194,43 @@ topicAssocIdsRef id =
 
 --
 
-boxRef : Id -> C.Ref SyncModel C.Nested Box
+boxRef : Id -> C.Ref DocModel C.Nested Box
 boxRef id =
   refs.boxes
     |> boxesDict.key id
 
 
-itemSetRef : Id -> C.Ref SyncModel C.Nested ItemSet
+itemSetRef : Id -> C.Ref DocModel C.Nested ItemSet
 itemSetRef id =
   refs.itemSets
     |> itemSetsDict.key id
 
 
-itemSetItemsRef : Id -> C.Ref SyncModel (C.ListK C.Fixed C.Nested SetItem) (List SetItem)
+itemSetItemsRef : Id -> C.Ref DocModel (C.ListK C.Fixed C.Nested SetItem) (List SetItem)
 itemSetItemsRef id =
   itemSetRef id
     |> C.at itemSetDoc.items
 
 
-boxTopicsRef : Id -> C.Ref SyncModel (C.DictK C.Nested BoxTopic) (Dict Id BoxTopic)
+boxTopicsRef : Id -> C.Ref DocModel (C.DictK C.Nested BoxTopic) (Dict Id BoxTopic)
 boxTopicsRef id =
   boxRef id
     |> C.at boxDoc.topics
 
 
-boxTopicRef : Id -> Id -> C.Ref SyncModel C.Nested BoxTopic
+boxTopicRef : Id -> Id -> C.Ref DocModel C.Nested BoxTopic
 boxTopicRef topicId boxId =
   boxTopicsRef boxId
     |> boxTopicsDict.key topicId
 
 
-expansionRef : Id -> Id -> C.Ref SyncModel (C.Variants Expansion) Expansion
+expansionRef : Id -> Id -> C.Ref DocModel (C.Variants Expansion) Expansion
 expansionRef topicId boxId =
   boxTopicRef topicId boxId
     |> C.at boxTopicDoc.expansion
 
 
-boxRendererRef : Id -> C.Ref SyncModel (C.Variants Renderer) Renderer
+boxRendererRef : Id -> C.Ref DocModel (C.Variants Renderer) Renderer
 boxRendererRef id =
   boxRef id
     |> C.at boxDoc.renderer

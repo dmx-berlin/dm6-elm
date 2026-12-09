@@ -186,17 +186,17 @@ boxIdDoc =
       |> C.buildCustom
 
 
--- Can't add type annotation here. Importing SyncModel would create cyclic dependency.
+-- Can't add type annotation here. Importing DocModel would create cyclic dependency.
 -- Note: although boxTopicsDict is not top-level but nested inside Box schema its type
--- annotation still refers to top-level SyncModel type.
+-- annotation still refers to top-level DocModel type.
 --
 -- boxTopicsDict :
 --   C.Crdt
 --     (C.DictK C.Nested BoxTopic) (Dict Id BoxTopic)
 --     { key :
 --         Id
---           -> C.Ref SyncModel (C.DictK C.Nested BoxTopic) (Dict Id BoxTopic)
---           -> C.Ref SyncModel C.Nested BoxTopic
+--           -> C.Ref DocModel (C.DictK C.Nested BoxTopic) (Dict Id BoxTopic)
+--           -> C.Ref DocModel C.Nested BoxTopic
 --     }
 boxTopicsDict =
   C.dict boxTopicDoc
