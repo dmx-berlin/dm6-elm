@@ -20,6 +20,8 @@ port setHash : String -> Cmd msg
 
 port onHashChange : (String -> msg) -> Sub msg
 
+port reload : () -> Cmd msg
+
 
 
 -- SUBSCRIPTIONS
@@ -43,14 +45,14 @@ type Hash
 init : String -> Model -> Outcome
 init hash model =
   let
-    _ = Console.info "Main.initNav" hash
+    _ = Console.info "Feature.Nav.init" hash
   in
   case readHash hash of
     Doc docId ->
       let
         _ =
           if docId /= model.docId then
-            Console.logError "Nav.init" "docId from URL does not match model" ""
+            Console.logError "Feature.Nav.init" "docId from URL does not match model" ""
           else
             ""
       in
@@ -72,7 +74,7 @@ pushUrl boxId =
   let
     _ = Console.info "Feature.Nav.pushUrl" boxId
   in
-  setHash ("#" ++ toBoxId boxId)
+  setHash (toBoxId boxId)
 
 
 
@@ -91,11 +93,8 @@ hashChanged : String -> Env -> Outcome
 hashChanged hash ({model} as env) =
   case readHash hash of
     Doc docId ->
-      let
-        _ = Console.logError "Nav.hashChanged" "Switching document not yet implemented" docId
-      in
       model
-        |> Outcome.default -- ### TODO
+        |> Outcome.withCmd (reload ())
     Box boxId ->
       let
         _ = Console.info "Feature.Nav.hashChanged" boxId
@@ -135,15 +134,15 @@ setScreen : BoxId -> Model -> Outcome
 setScreen boxId model =
   if boxId == model.boxId then
     let
-      _ = Console.info "Main.setScreen"
-        ("boxId matches model already (" ++ toBoxId model.boxId ++ ") -> setViewport only")
+      _ = Console.info "Feature.Nav.setScreen"
+        ("boxId matches model (" ++ toBoxId model.boxId ++ ") -> setViewport only")
     in
     model
       |> Model.with setViewport
       |> Outcome.from
   else
     let
-      _ = Console.info "Main.setScreen"
+      _ = Console.info "Feature.Nav.setScreen"
         ("boxId is different from model (which is " ++ toBoxId model.boxId ++ ")")
     in
     model

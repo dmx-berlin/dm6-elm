@@ -1,5 +1,5 @@
-module Outcome exposing (Outcome, Directives, Storage(..), Undo(..), default, withDir, from,
-  fromDir, mapper, map, mapDir, mergeCmd)
+module Outcome exposing (Outcome, Directives, Storage(..), Undo(..), default, withCmd, withDir,
+  from, fromDir, mapper, map, mapDir, mergeCmd)
 
 import Model exposing (Model, Msg)
 
@@ -40,6 +40,11 @@ type Undo
 default : Model -> Outcome
 default model =
   Outcome model Cmd.none (Directives NoStore NoUndo)
+
+
+withCmd : Cmd Msg -> Model -> Outcome
+withCmd cmd model =
+  Outcome model cmd (Directives NoStore NoUndo)
 
 
 withDir : Directives -> Model -> Outcome

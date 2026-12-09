@@ -131,6 +131,10 @@ app.ports.setHash.subscribe(hash => {
   location.hash = hash    // creates browser history entry
 })
 
+app.ports.reload.subscribe(() => {
+  location.reload()
+})
+
 // Random IDs
 
 app.ports.idGenerator.subscribe(idCount => {
