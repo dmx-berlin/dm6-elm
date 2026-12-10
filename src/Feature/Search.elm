@@ -298,7 +298,7 @@ update msg env =
     -- Fullscreen (Search & Traverse)
     SearchDef.Fullscreen boxId ->
       env
-        |> Env.outcomeCmd (Nav.pushUrl boxId)
+        |> Env.outcomeCmd (Nav.toBox boxId)
 
 
 setSearchTerm : String -> Model -> Model

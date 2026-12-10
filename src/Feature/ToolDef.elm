@@ -9,7 +9,7 @@ import Json.Encode as E
 
 
 type alias Model =
-  { menu : Bool           -- transient
+  { menu : Bool -- transient
   , lineStyle : LineStyle -- persistent (`local` store)
   }
 
@@ -30,6 +30,7 @@ type Msg
   -- Global Tools
   = Home
   | Menu
+  | DocSelected Id -- docId
   | Set LineStyle
   | Import
   | Export

@@ -87,10 +87,8 @@ type alias DragStop =
 
 
 
--- PIPE GLUE
+-- ENV TRANSFORMATION
 
-
--- Transform Env
 
 map : (Model -> Model) -> Env -> Env
 map transform ({model} as env) =
@@ -113,18 +111,21 @@ autoSize env =
 -- Construct Outcome
 
 outcome : Env -> Outcome
-outcome  env =
-  Outcome env.model Cmd.none (Directives NoStore NoUndo)
+outcome  {model} =
+  model
+    |> Outcome.default
 
 
 outcomeCmd : Cmd Msg -> Env -> Outcome
-outcomeCmd cmd env =
-  Outcome env.model cmd (Directives NoStore NoUndo)
+outcomeCmd cmd {model} =
+  model
+    |> Outcome.withCmd cmd
 
 
 outcomeDir : Directives -> Env -> Outcome
-outcomeDir directives env =
-  Outcome env.model Cmd.none directives
+outcomeDir directives {model} =
+  model
+    |> Outcome.withDir directives
 
 
 -- Not used

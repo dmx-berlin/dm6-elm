@@ -1,5 +1,5 @@
 export default {
-  init, upgrade, getLocal, getDoc, put, putMeta, clear
+  init, upgrade, getLocal, getDoc, getDocIds, put, putMeta, clear
 }
 
 const localStore = 'local'
@@ -35,6 +35,12 @@ async function getDoc(id) {
   }
   console.log('🔸 store.getDoc', id, doc)
   return doc
+}
+
+async function getDocIds() {
+  const db = await dbPromise
+  const range = IDBKeyRange.bound('d-', 'd-|')
+  return await db.getAllKeys(localStore, range)
 }
 
 async function put(docId, docState, doc) {

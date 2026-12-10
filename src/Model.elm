@@ -30,8 +30,9 @@ Additionally holds a materialized form (`cache`) of the synced state.
 -}
 type alias Model =
   { cache : DocModel -- the materialized CRDT document, for reading
-  , docId : String -- ID of the CRDT document being edited
-  , boxId : BoxId -- the box rendered fullscreen
+  , docIds : List String -- all locally known documents
+  , docId : String -- ID of the active document
+  , boxId : BoxId -- the active document's box that is displayed fullscreen
   -- box renderers
   , topicMap : TopicMapDef.Model
   , topicList : TopicListDef.Model
@@ -52,6 +53,7 @@ type alias Model =
 empty : String -> String -> BoxId -> List Id -> Model
 empty replicaId docId rootBoxId idPool =
   { cache = DocModel.empty rootBoxId
+  , docIds = [ docId ]
   , docId = docId
   , boxId = rootBoxId
   -- box renderers
@@ -70,10 +72,12 @@ empty replicaId docId rootBoxId idPool =
 
 
 {- Create a Model from document content. -}
-init : String -> LocalDocState -> Doc DocModel -> DocModel -> Version -> List Id -> Model
-init docId docState doc docModel lastStored idPool =
+init : String -> LocalDocState -> Doc DocModel -> DocModel -> Version -> List String
+                                                                             -> List Id -> Model
+init docId docState doc docModel lastStored docIds idPool =
   Model
     docModel
+    docIds
     docId
     docState.boxId
     -- box renderers

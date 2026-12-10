@@ -1,4 +1,4 @@
-port module Feature.Nav exposing (sub, init, pushUrl, update)
+port module Feature.Nav exposing (sub, init, toBox, toDoc, update)
 
 import Console
 import Env exposing (Env)
@@ -16,7 +16,7 @@ import Task
 -- PORTS
 
 
-port setHash : String -> Cmd msg
+port setHash : Id -> Cmd msg
 
 port onHashChange : (String -> msg) -> Sub msg
 
@@ -57,24 +57,34 @@ init hash model =
             ""
       in
       model
-        |> push
+        |> navToBox
     Box boxId ->
       model
         |> setScreen boxId
     NoHash ->
       model
-        |> push
+        |> navToBox
 
 
 {- Pushes a new box-URL. This results in rendering the given box fullscreen.
 Eventually the model.boxId will be updated, as a *result* of the route change.
 -}
-pushUrl : BoxId -> Cmd Msg
-pushUrl boxId =
+toBox : BoxId -> Cmd Msg
+toBox boxId =
+  to (toBoxId boxId)
+
+
+toDoc : Id -> Cmd Msg
+toDoc docId =
+  to docId
+
+
+to : Id -> Cmd Msg
+to id =
   let
-    _ = Console.info "Feature.Nav.pushUrl" boxId
+    _ = Console.info "Feature.Nav.to" id
   in
-  setHash (toBoxId boxId)
+  setHash id
 
 
 
@@ -107,13 +117,13 @@ hashChanged hash ({model} as env) =
           ("No hash -> redirect to " ++ toBoxId model.boxId)
       in
       model
-        |> push
+        |> navToBox
 
 
-push : Model -> Outcome
-push model =
+navToBox : Model -> Outcome
+navToBox model =
   model
-    |> Model.with (pushUrl << .boxId)
+    |> Model.with (toBox << .boxId)
     |> Outcome.from
 
 

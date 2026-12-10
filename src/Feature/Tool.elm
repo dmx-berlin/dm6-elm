@@ -326,11 +326,14 @@ update msg ({model} as env) =
     -- Global Tools
     ToolDef.Home ->
       env
-        |> Env.outcomeCmd (Nav.pushUrl model.cache.rootBoxId)
+        |> Env.outcomeCmd (Nav.toBox model.cache.rootBoxId)
     ToolDef.Menu ->
       env
         |> Env.map openMenu
         |> Env.outcome
+    ToolDef.DocSelected docId ->
+      env
+        |> Env.outcomeCmd (Nav.toDoc docId)
     ToolDef.Set lineStyle ->
       env
         |> Env.map (setLineStyle lineStyle)
@@ -500,7 +503,7 @@ fullscreen : TopicId -> Env -> (Model, Cmd Msg)
 fullscreen topicId env =
   env
     |> Box.turnTopicIntoBox topicId Renderer.default
-    |> Env.withCmd (Nav.pushUrl (BoxId topicId))
+    |> Env.withCmd (Nav.toBox (BoxId topicId))
 
 
 setRenderer : Renderer -> Env -> Env

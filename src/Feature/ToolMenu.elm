@@ -7,7 +7,7 @@ import ModelBase exposing (..)
 import Shared.Events as Events
 import Shared.ViewBase as VB
 
-import Html exposing (Html, div, text, button, input, label, a)
+import Html exposing (Html, div, text, button, input, label, a, ul, li)
 import Html.Attributes exposing (style, name, type_, checked, href)
 import Html.Events exposing (onClick)
 import String exposing (fromInt)
@@ -22,20 +22,21 @@ view model =
   if model.tool.menu then
     [ div
         menuStyle
-        [ div headingStyle [ text "Line Style" ]
-        , div
-            []
-            [ viewRadioButton "Cornered" (ToolDef.Set Cornered) <| is Cornered
-            , VB.hGap 20
-            , viewRadioButton "Straight" (ToolDef.Set Straight) <| is Straight
-            ]
-        , VB.vGap 32
-        , div headingStyle [ text "Database" ]
+        [ div headingStyle [ text "Instances" ]
+        , viewDocuments model
         , div
             []
             [ viewTextButton "Import" ToolDef.Import
             , VB.hGap 20
             , viewTextButton "Export" ToolDef.Export
+            ]
+        , VB.vGap 32
+        , div headingStyle [ text "Line Style" ]
+        , div
+            []
+            [ viewRadioButton "Cornered" (ToolDef.Set Cornered) <| is Cornered
+            , VB.hGap 20
+            , viewRadioButton "Straight" (ToolDef.Set Straight) <| is Straight
             ]
         , VB.vGap 32
         , div headingStyle [ text "About" ]
@@ -45,6 +46,54 @@ view model =
   else
     []
 
+
+-- Documents
+
+viewDocuments : Model -> Html Msg
+viewDocuments model =
+  ul
+    docListStyle
+    ( model.docIds
+        |> List.map
+          (\docId ->
+            li
+              ( [ onClick (Tool (ToolDef.DocSelected docId))
+                , Events.onPointerDownStop NoOp
+                ]
+                ++ docItemStyle docId model
+              )
+              [ text docId ]
+          )
+    )
+
+
+docListStyle : Attrs Msg
+docListStyle =
+  [ style "display" "flex"
+  , style "flex-direction" "column"
+  , style "gap" "0.6em"
+  , style "list-style-type" "none"
+  , style "padding-left" "0"
+  , style "margin-bottom" "1.4em"
+  ]
+
+
+docItemStyle : Id -> Model -> Attrs Msg
+docItemStyle docId model =
+  let
+    selectionStyle =
+      if model.docId == docId then
+        [ style "color" "white"
+        , style "background-color" "black"
+        ]
+      else
+        []
+  in
+  [ style "padding" "0.3em 0.5em 0.1em" ]
+  ++ selectionStyle
+
+
+--
 
 menuStyle : Attrs Msg
 menuStyle =
@@ -67,7 +116,7 @@ viewRadioButton label_ msg isChecked  =
       ( [ type_ "radio"
         , name "line-style"
         , checked isChecked
-        , onClick <| Tool msg
+        , onClick (Tool msg)
         ]
         ++ radioButtonStyle
       )
@@ -79,7 +128,7 @@ viewRadioButton label_ msg isChecked  =
 viewTextButton : String -> ToolDef.Msg -> Html Msg
 viewTextButton label msg =
   button
-    ( [ onClick <| Tool msg
+    ( [ onClick (Tool msg)
       , Events.onPointerDownStop NoOp
       ]
       ++ textButtonStyle

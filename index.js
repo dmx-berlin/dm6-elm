@@ -48,9 +48,10 @@ async function launchState() {
   const docId = docIdFromUrl || docIdFromDB     // may be null
   const docState = docId ? await store.getLocal(docId) : null
   const doc = docState ? await store.getDoc(docId) : null
+  const docIds = await store.getDocIds()
 
   return {
-    replicaId, docId, docState, doc
+    replicaId, docId, docState, doc, docIds
   }
 }
 
