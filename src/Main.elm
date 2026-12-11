@@ -191,7 +191,7 @@ remoteDocument replicaId docId ops hash docIds idPool =
     Just (doc, docModel, version) ->
       let
         docState = LocalDocState docModel.rootBoxId ToolDef.init -- TODO: init via query params?
-        model = Model.init docId docState doc docModel version docIds idPool
+        model = Model.init docId docState doc docModel version (docId :: docIds) idPool
         bytes = model |> Console.toString |> String.length |> fromInt
         _ = Console.info "Main.remoteDocument" ("decoded model: " ++ bytes ++ " bytes")
       in
