@@ -44,8 +44,6 @@ port modelReady : () -> Cmd msg
 
 port store : (String, E.Value, E.Value) -> Cmd msg -- docId, docState, doc
 
-port storeMeta : String -> Cmd msg -- docId
-
 port outgoing : E.Value -> Cmd msg
 
 
@@ -147,7 +145,7 @@ emptyCmd : String -> Model -> Outcome
 emptyCmd hash model =
   model
     |> initCmd hash
-    |> Outcome.mergeCmd (storeMeta model.docId)
+    |> Outcome.mergeCmd (Tool.storeMeta model.docId)
     -- store just created empty doc, override Nav.init directive (NoStore)
     -- for sending rely on WebSocket's initial send ### FIXME: store/fetch-send synchronization?
     |> Outcome.mapDir (always (Directives StoreOnly NoUndo))
@@ -157,7 +155,7 @@ remoteCmd : String -> Model -> Outcome
 remoteCmd hash model =
   model
     |> Nav.init hash
-    |> Outcome.mergeCmd (storeMeta model.docId)
+    |> Outcome.mergeCmd (Tool.storeMeta model.docId)
     |> Outcome.mergeCmd (modelReady ())
     |> Outcome.mapDir (always (Directives StoreOnly NoUndo)) -- override Nav.init directives
 

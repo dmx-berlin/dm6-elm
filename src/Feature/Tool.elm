@@ -1,5 +1,5 @@
 port module Feature.Tool exposing (ToolbarPos, viewGlobalTools, viewMapTools, viewToolbar,
-  viewTopicTools, closeMenu, update)
+  viewTopicTools, closeMenu, storeMeta, update)
 
 import Assoc
 import Box
@@ -35,7 +35,10 @@ import String exposing (fromInt)
 -- PORTS
 
 
+port storeMeta : String -> Cmd msg -- docId
+
 port importJSON : () -> Cmd msg
+
 port exportJSON : () -> Cmd msg
 
 
@@ -325,25 +328,26 @@ update msg ({model} as env) =
   case msg of
     -- Global Tools
     ToolDef.Home ->
-      env
-        |> Env.outcomeCmd (Nav.toBox model.cache.rootBoxId)
+      model
+        |> Outcome.withCmd (Nav.toBox model.cache.rootBoxId)
     ToolDef.Menu ->
-      env
-        |> Env.map openMenu
-        |> Env.outcome
+      model
+        |> openMenu
+        |> Outcome.default
     ToolDef.DocSelected docId ->
-      env
-        |> Env.outcomeCmd (Nav.toDoc docId)
+      model
+        |> Outcome.withCmd (storeMeta docId)
+        |> Outcome.mergeCmd (Nav.toDoc docId)
     ToolDef.Set lineStyle ->
-      env
-        |> Env.map (setLineStyle lineStyle)
-        |> Env.outcomeDir (Directives Store NoUndo) -- Settings are local state, not undoable
+      model
+        |> setLineStyle lineStyle
+        |> Outcome.withDir (Directives Store NoUndo) -- Settings are local state, not undoable
     ToolDef.Import ->
-      env
-        |> Env.outcomeCmd (importJSON ())
+      model
+        |> Outcome.withCmd (importJSON ())
     ToolDef.Export ->
-      env
-        |> Env.outcomeCmd (exportJSON ())
+      model
+        |> Outcome.withCmd (exportJSON ())
     -- Map Tools
     ToolDef.CreateTopic ->
       env

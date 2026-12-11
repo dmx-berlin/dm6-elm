@@ -89,7 +89,7 @@ docItemStyle docId model =
       else
         []
   in
-  [ style "padding" "0.3em 0.5em 0.1em" ]
+  [ style "padding" "0.3em 0.5em 0.2em" ]
   ++ selectionStyle
 
 

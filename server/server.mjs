@@ -16,7 +16,7 @@ const opsStore = 'ops'
 
 const dbPromise = openDB(dbName, 1, {
   upgrade(db) {
-    console.log('🔸 Creating object store', opsStore)
+    console.log('🔸 Creating object store "%s"', opsStore)
     db.createObjectStore(opsStore)
   }
 })
@@ -39,11 +39,12 @@ wss.on('connection', async (socket, request) => {
   // Otherwise the server might miss the full document as pushed by *client*.
   socket.on('message', data => {
     const env = JSON.parse(data)      // "envelope"
-    console.log('incoming <-', env)
     if (env.kind === 'ops') {
+      console.log('🔸 Incoming <- %d ops (%s)', env.ops.length, docId)
       store(docId, env.ops)
       broadcastExcept(socket, docId, data)
     } else if (env.kind === 'ping') {
+      console.log('🔸 Incoming <- %o (%s)', env, docId)
       // no-op
     } else {
       throw `❌ Invalid incoming message (kind="${env.kind}")`
@@ -76,7 +77,7 @@ function broadcastExcept(sender, docId, payload) {
       p++
     }
   }
-  console.log(`🔸 Sent to ${p}/${wss.clients.size} peers`)
+  console.log(`🔸 Sending to ${p}/${wss.clients.size} peers`)
 }
 
 function getDocId(socket) {
