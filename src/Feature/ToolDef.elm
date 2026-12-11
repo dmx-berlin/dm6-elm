@@ -30,10 +30,15 @@ type Msg
   -- Global Tools
   = Home
   | Menu
-  | DocSelected Id -- docId
   | Set LineStyle
   | Import
   | Export
+  -- Document Tools
+  | SwitchDoc Id -- docId
+  | NewDoc
+  | EditDoc
+  | Share
+  | DeleteDoc
   -- Map Tools
   | CreateTopic
   | Undo

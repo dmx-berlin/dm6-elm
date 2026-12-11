@@ -1,6 +1,7 @@
 module Feature.ToolMenu exposing (view)
 
 import Config as C
+import Feature.ToolBase as ToolBase
 import Feature.ToolDef as ToolDef exposing (LineStyle(..))
 import Model exposing (Model, Msg(..))
 import ModelBase exposing (..)
@@ -23,20 +24,21 @@ view model =
     [ div
         menuStyle
         [ div headingStyle [ text "Instances" ]
+        , viewDocumentToolbar
         , viewDocuments model
         , div
             []
-            [ viewTextButton "Import" ToolDef.Import
+            [ viewTextButton "New" ToolDef.NewDoc
             , VB.hGap 20
-            , viewTextButton "Export" ToolDef.Export
+            , viewTextButton "Import" ToolDef.Import
             ]
         , VB.vGap 32
         , div headingStyle [ text "Line Style" ]
         , div
             []
-            [ viewRadioButton "Cornered" (ToolDef.Set Cornered) <| is Cornered
+            [ viewRadioButton "Cornered" (ToolDef.Set Cornered) (is Cornered)
             , VB.hGap 20
-            , viewRadioButton "Straight" (ToolDef.Set Straight) <| is Straight
+            , viewRadioButton "Straight" (ToolDef.Set Straight) (is Straight)
             ]
         , VB.vGap 32
         , div headingStyle [ text "About" ]
@@ -49,6 +51,24 @@ view model =
 
 -- Documents
 
+viewDocumentToolbar : Html Msg
+viewDocumentToolbar =
+  div
+    toolbarStyle
+    [ ToolBase.viewIconButton "Edit Name" "edit-3" 20 ToolDef.EditDoc False NoOp []
+    , ToolBase.viewIconButton "Share" "share" 20 ToolDef.Share False NoOp []
+    , ToolBase.viewIconButton "Delete" "trash" 20 ToolDef.DeleteDoc False NoOp []
+    , ToolBase.viewIconButton "Export" "log-out" 20 ToolDef.Export False NoOp []
+    ]
+
+
+toolbarStyle : Attrs Msg
+toolbarStyle =
+  [ style "display" "flex"
+  , style "gap" "8px"
+  ]
+
+
 viewDocuments : Model -> Html Msg
 viewDocuments model =
   ul
@@ -57,7 +77,7 @@ viewDocuments model =
         |> List.map
           (\docId ->
             li
-              ( [ onClick (Tool (ToolDef.DocSelected docId))
+              ( [ onClick (Tool (ToolDef.SwitchDoc docId))
                 , Events.onPointerDownStop NoOp
                 ]
                 ++ docItemStyle docId model
@@ -74,7 +94,7 @@ docListStyle =
   , style "gap" "0.6em"
   , style "list-style-type" "none"
   , style "padding-left" "0"
-  , style "margin-bottom" "1.4em"
+  , style "margin-bottom" "1.5em"
   ]
 
 
@@ -83,8 +103,8 @@ docItemStyle docId model =
   let
     selectionStyle =
       if model.docId == docId then
-        [ style "color" "white"
-        , style "background-color" "black"
+        [ style "background-color" C.toolbarColor
+        , style "box-shadow" "lightgray 3px 3px 3px"
         ]
       else
         []

@@ -13,6 +13,7 @@ import Feature.Nav as Nav
 import Feature.Search as Search
 import Feature.Sel as Sel
 import Feature.Text as Text
+import Feature.ToolBase as ToolBase
 import Feature.ToolDef as ToolDef
 import Feature.ToolMenu as ToolMenu
 import Model exposing (Model, Msg(..))
@@ -64,9 +65,11 @@ viewGlobalTools model =
     isAtHome = model.boxId == model.cache.rootBoxId
     iconSize = C.globalToolsIconSize
   in
-  [ viewIconButton "Show Home Map" "home" iconSize ToolDef.Home isAtHome Nothing homeButtonStyle
+  [ ToolBase.viewIconButton "Show Home Map" "home" iconSize ToolDef.Home isAtHome
+      (Cancel Nothing) homeButtonStyle
   , Search.viewInput model
-  , viewIconButton "Settings" "menu" iconSize ToolDef.Menu False Nothing homeButtonStyle
+  , ToolBase.viewIconButton "Settings" "menu" iconSize ToolDef.Menu False
+      (Cancel Nothing) homeButtonStyle
   ]
   ++ ToolMenu.view model
 
@@ -266,7 +269,7 @@ viewCaret topicId boxId model =
         Expanded -> "chevron-down"
   in
   button
-    ( [ onClick <| Tool <| ToolDef.ToggleExpansion topicId boxId
+    ( [ onClick (Tool (ToolDef.ToggleExpansion topicId boxId))
       , Events.onPointerDownStop NoOp -- prevent cancel UI
       ]
       ++ caretStyle
@@ -288,35 +291,12 @@ caretStyle =
 
 viewButton : String -> String -> ToolDef.Msg -> Bool -> Target -> Html Msg
 viewButton label icon msg isDisabled target =
-  viewIconButton label icon C.toolbarIconSize msg isDisabled (Just target) []
+  ToolBase.viewIconButton label icon C.toolbarIconSize msg isDisabled (Cancel (Just target)) []
 
 
 viewMapButton : String -> String -> ToolDef.Msg -> Bool -> Maybe Target -> Html Msg
 viewMapButton label icon msg isDisabled maybeTarget =
-  viewIconButton label icon C.mapToolbarIconSize msg isDisabled maybeTarget []
-
-
-viewIconButton : String -> String -> Int -> ToolDef.Msg -> Bool -> Maybe Target -> Attrs Msg
-                                                                                     -> Html Msg
-viewIconButton label icon iconSize msg isDisabled maybeTarget extraStyle =
-  button
-    ( [ class "tool"
-      , title label
-      , onClick <| Tool msg
-      , disabled isDisabled
-      , Events.onPointerDownStop <| Cancel maybeTarget
-      ]
-      ++ iconButtonStyle
-      ++ extraStyle
-    )
-    [ Icon.view icon iconSize [] ]
-
-
-iconButtonStyle : Attrs Msg
-iconButtonStyle =
-  [ style "border" "none"
-  , style "background-color" "transparent"
-  ]
+  ToolBase.viewIconButton label icon C.mapToolbarIconSize msg isDisabled (Cancel maybeTarget) []
 
 
 
@@ -334,10 +314,6 @@ update msg ({model} as env) =
       model
         |> openMenu
         |> Outcome.default
-    ToolDef.DocSelected docId ->
-      model
-        |> Outcome.withCmd (storeMeta docId)
-        |> Outcome.mergeCmd (Nav.toDoc docId)
     ToolDef.Set lineStyle ->
       model
         |> setLineStyle lineStyle
@@ -348,6 +324,23 @@ update msg ({model} as env) =
     ToolDef.Export ->
       model
         |> Outcome.withCmd (exportJSON ())
+    -- Document Tools
+    ToolDef.SwitchDoc docId ->
+      model
+        |> Outcome.withCmd (storeMeta docId)
+        |> Outcome.mergeCmd (Nav.toDoc docId)
+    ToolDef.NewDoc ->
+      model
+        |> Outcome.default -- ### TODO
+    ToolDef.EditDoc ->
+      model
+        |> Outcome.default -- ### TODO
+    ToolDef.Share ->
+      model
+        |> Outcome.default -- ### TODO
+    ToolDef.DeleteDoc ->
+      model
+        |> Outcome.default -- ### TODO
     -- Map Tools
     ToolDef.CreateTopic ->
       env
