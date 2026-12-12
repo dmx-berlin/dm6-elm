@@ -75,23 +75,23 @@ empty replicaId docId rootBoxId idPool =
 init : String -> LocalDocState -> Doc DocModel -> DocModel -> Version -> List String
                                                                              -> List Id -> Model
 init docId docState doc docModel lastStored docIds idPool =
-  Model
-    docModel
-    docIds
-    docId
-    docState.boxId
-    -- box renderers
-    TopicMapDef.init
-    TopicListDef.init
-    -- feature modules
-    (IdDef.init idPool)
-    (CrdtDef.init doc lastStored)
-    docState.tool
-    TextDef.init
-    MouseDef.init
-    SearchDef.init
-    IconDef.init
-    SelDef.init
+  { cache = docModel
+  , docIds = docIds
+  , docId = docId
+  , boxId = docState.boxId
+  -- box renderers
+  , topicMap = TopicMapDef.init
+  , topicList = TopicListDef.init
+  -- feature modules
+  , id = (IdDef.init idPool)
+  , crdt = (CrdtDef.init doc lastStored)
+  , tool = docState.tool
+  , text = TextDef.init
+  , mouse = MouseDef.init
+  , search = SearchDef.init
+  , icon = IconDef.init
+  , selection = SelDef.init
+  }
 
 
 type Msg

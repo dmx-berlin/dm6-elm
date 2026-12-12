@@ -24,8 +24,8 @@ view model =
     [ div
         menuStyle
         [ div headingStyle [ text "Instances" ]
-        , viewDocumentToolbar
         , viewDocuments model
+        , viewDocumentToolbar
         , div
             []
             [ viewTextButton "New" ToolDef.NewDoc
@@ -66,6 +66,7 @@ toolbarStyle : Attrs Msg
 toolbarStyle =
   [ style "display" "flex"
   , style "gap" "8px"
+  , style "margin-bottom" "1.5em"
   ]
 
 
@@ -94,7 +95,6 @@ docListStyle =
   , style "gap" "0.6em"
   , style "list-style-type" "none"
   , style "padding-left" "0"
-  , style "margin-bottom" "1.5em"
   ]
 
 

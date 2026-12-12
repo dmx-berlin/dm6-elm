@@ -82,6 +82,17 @@ app.ports.initWebsocket.subscribe(docId => {
   ws.init(docId, messageHandler)
 })
 
+function messageHandler(env) {
+  if (env.kind === 'ops') {
+    app.ports.incoming.send(env)
+  } else if (env.kind === 'doc') {
+    env.kind = 'ops'
+    app.ports.incomingDoc.send(env)
+  } else {
+    throw `❌ Invalid incoming message (kind="${env.kind}")`
+  }
+}
+
 // Sync
 
 app.ports.outgoing.subscribe(doc => {
@@ -96,17 +107,6 @@ app.ports.outgoing.subscribe(doc => {
 app.ports.modelReady.subscribe(() => {
   requestAnimationFrame(registerScrollHandler)
 })
-
-function messageHandler(env) {
-  if (env.kind === 'ops') {
-    app.ports.incoming.send(env)
-  } else if (env.kind === 'doc') {
-    env.kind = 'ops'
-    app.ports.incomingDoc.send(env)
-  } else {
-    throw `❌ Invalid incoming message (kind="${env.kind}")`
-  }
-}
 
 function registerScrollHandler() {
   const main = document.getElementById('main')

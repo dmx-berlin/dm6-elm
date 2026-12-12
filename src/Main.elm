@@ -212,14 +212,14 @@ Populate it with default content, that is root topic/box + renderer specific mod
 emptyModel : String -> List Id -> Model
 emptyModel replicaId idPool =
   case idPool of
-    docId :: rootId :: pool ->
+    docId_ :: rootId :: pool ->
       let
-        documentId = "d-" ++ docId
+        docId = "d-" ++ docId_
         rootBoxId = BoxId (TopicId rootId)
         _ = Console.info "Main.emptyModel"
-          {replicaId = replicaId, docId = documentId, rootBoxId = rootId}
+          {replicaId = replicaId, docId = docId, rootBoxId = rootId}
       in
-      Model.empty replicaId documentId rootBoxId pool
+      Model.empty replicaId docId rootBoxId pool
         |> defaultContent rootBoxId
         |> TopicMap.defaultContent
     _ ->

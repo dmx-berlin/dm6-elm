@@ -56,14 +56,14 @@ init doc lastStored =
 
 initDoc : String -> Doc DocModel
 initDoc replicaId =
-  C.init (Crdt.Id.replica replicaId) modelDoc.schema
+  C.init (Crdt.Id.replica replicaId) refs.schema
 
 
 
 -- CRDT SCHEMA
 
 
-type alias ModelDoc =
+type alias RefBundle =
   { topics : C.Ref DocModel (C.DictK C.Nested Topic) (Dict Id Topic)
   , assocs : C.Ref DocModel (C.DictK C.Nested Assoc) (Dict Id Assoc)
   , boxes : C.Ref DocModel (C.DictK C.Nested Box) (Dict Id Box)
@@ -77,9 +77,9 @@ type alias ModelDoc =
   }
 
 
-modelDoc : ModelDoc
-modelDoc =
-  C.record DocModel ModelDoc
+refs : RefBundle
+refs =
+  C.record DocModel RefBundle
     |> C.field "topics" .topics topicsDict
     |> C.field "assocs" .assocs assocsDict
     |> C.field "boxes" .boxes boxesDict
@@ -90,11 +90,6 @@ modelDoc =
     |> C.field "topicList" .topicList TopicListDef.topicListsDict
     --
     |> C.build
-
-
-refs : ModelDoc
-refs =
-  modelDoc
 
 
 topicsDict :
