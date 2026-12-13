@@ -13,7 +13,8 @@ import Dict exposing (Dict)
 
 
 type alias DocModel =
-  { topics : Dict Id Topic
+  { name : String
+  , topics : Dict Id Topic
   , assocs : Dict Id Assoc
   , boxes : Dict Id Box
   , rootBoxId : BoxId
@@ -24,9 +25,10 @@ type alias DocModel =
   }
 
 
-empty : BoxId -> DocModel
-empty rootBoxId =
-  { topics = Dict.empty
+empty : String -> BoxId -> DocModel
+empty name rootBoxId =
+  { name = name
+  , topics = Dict.empty
   , assocs = Dict.empty
   , boxes = Dict.empty
   , rootBoxId = rootBoxId

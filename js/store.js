@@ -1,5 +1,5 @@
 export default {
-  init, upgrade, getLocal, getDoc, getDocIds, put, putMeta, clear
+  init, upgrade, getLocal, getDoc, getDocList, put, putLastDocId, clear
 }
 
 const localStore = 'local'
@@ -25,7 +25,7 @@ async function getLocal(key) {
 
 async function getDoc(id) {
   const range = IDBKeyRange.bound(
-    [id],       // Our key format: ["docId", seqNr, "replicaId"]. In IndexedDB key order
+    [id],       // Our key format: ["docId", seqNr, "replicaId"]. In IndexedDB key order ...
     [id, []]    // numbers are lower than arrays, so every seqNr is lower than [].
   )
   const db = await dbPromise
@@ -37,10 +37,17 @@ async function getDoc(id) {
   return doc
 }
 
-async function getDocIds() {
+async function getDocList() {
   const db = await dbPromise
+  const tx = db.transaction(localStore)
   const range = IDBKeyRange.bound('d-', 'd-|')
-  return await db.getAllKeys(localStore, range)
+  const docIds = await tx.store.getAllKeys(range)
+  return Promise.all(docIds.map(
+    async docId => ({
+      id: docId,
+      name: (await tx.store.get(docId)).name
+    })
+  ))
 }
 
 async function put(docId, docState, doc) {
@@ -59,8 +66,8 @@ async function put(docId, docState, doc) {
   return tx.done
 }
 
-async function putMeta(docId) {
-  console.log('🔸 store.putMeta', docId)
+async function putLastDocId(docId) {
+  console.log('🔸 store.putLastDocId', docId)
   const db = await dbPromise
   db.put(localStore, docId, 'last-doc-id')
 }

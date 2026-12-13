@@ -1,8 +1,8 @@
 port module Feature.Crdt exposing (update, sub, encodeDoc, encodeDelta, decodeDoc, decodeDelta,
-  setRootBoxId, createTopic, setTopicIcon, setTopicText, setTopicViewSize, setTopicEditorSize,
-  removeAssocId, deleteTopic, createAssoc, deleteAssoc, createBox, createItemSet, addToItemSet,
-  removeFromItemSet, addBoxTopic, setExpansion, setBoxRenderer, markUndoSingle, markUndoBegin,
-  markUndoEnd, undo, redo, canUndo, canRedo, editResult)
+  setName, setRootBoxId, createTopic, setTopicIcon, setTopicText, setTopicViewSize,
+  setTopicEditorSize, removeAssocId, deleteTopic, createAssoc, deleteAssoc, createBox,
+  createItemSet, addToItemSet, removeFromItemSet, addBoxTopic, setExpansion, setBoxRenderer,
+  markUndoSingle, markUndoBegin, markUndoEnd, undo, redo, canUndo, canRedo, editResult)
 
 import Console
 import DocModel exposing (DocModel)
@@ -98,6 +98,13 @@ decodeDelta ops model =
 
 
 --
+
+setName : String -> Model -> Model
+setName docName model =
+  model.crdt.doc
+    |> Edit.set refs.name docName
+    |> editResult model
+
 
 setRootBoxId : BoxId -> Model -> Model
 setRootBoxId boxId model =

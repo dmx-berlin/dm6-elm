@@ -34,7 +34,7 @@ type Msg
   | Import
   | Export
   -- Document Tools
-  | SwitchDoc Id -- docId
+  | SwitchDoc DocId
   | NewDoc
   | EditDoc
   | Share

@@ -64,7 +64,8 @@ initDoc replicaId =
 
 
 type alias RefBundle =
-  { topics : C.Ref DocModel (C.DictK C.Nested Topic) (Dict Id Topic)
+  { name : C.Ref DocModel C.Settable String
+  , topics : C.Ref DocModel (C.DictK C.Nested Topic) (Dict Id Topic)
   , assocs : C.Ref DocModel (C.DictK C.Nested Assoc) (Dict Id Assoc)
   , boxes : C.Ref DocModel (C.DictK C.Nested Box) (Dict Id Box)
   , rootBoxId : C.Ref DocModel (C.Variants BoxId) BoxId
@@ -80,6 +81,7 @@ type alias RefBundle =
 refs : RefBundle
 refs =
   C.record DocModel RefBundle
+    |> C.field "name" .name C.text
     |> C.field "topics" .topics topicsDict
     |> C.field "assocs" .assocs assocsDict
     |> C.field "boxes" .boxes boxesDict

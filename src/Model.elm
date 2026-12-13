@@ -1,5 +1,5 @@
-module Model exposing (Model, Msg(..), LocalDocState, empty, init, setBoxId, sendMessage,
-  cmd, with, map, mergeCmd)
+module Model exposing (Model, Msg(..), LocalDocState, empty, init, setBoxId, sendMessage, cmd,
+  with, map, mergeCmd)
 
 import DocModel exposing (DocModel)
 import ModelBase exposing (..)
@@ -30,8 +30,8 @@ Additionally holds a materialized form (`cache`) of the synced state.
 -}
 type alias Model =
   { cache : DocModel -- the materialized CRDT document, for reading
-  , docIds : List String -- all locally known documents
-  , docId : String -- ID of the active document
+  , docList : DocList -- all locally known documents
+  , docId : DocId -- ID of the active document
   , boxId : BoxId -- the active document's box that is displayed fullscreen
   -- box renderers
   , topicMap : TopicMapDef.Model
@@ -50,11 +50,11 @@ type alias Model =
 
 {- Create a Model for an empty document.
 -}
-empty : String -> String -> BoxId -> List Id -> Model
-empty replicaId docId rootBoxId idPool =
-  { cache = DocModel.empty rootBoxId
-  , docIds = [ docId ]
-  , docId = docId
+empty : String -> DocInfo -> BoxId -> List Id -> Model
+empty replicaId docInfo rootBoxId idPool =
+  { cache = DocModel.empty docInfo.name rootBoxId
+  , docList = [ docInfo ]
+  , docId = docInfo.id
   , boxId = rootBoxId
   -- box renderers
   , topicMap = TopicMapDef.init
@@ -72,11 +72,11 @@ empty replicaId docId rootBoxId idPool =
 
 
 {- Create a Model from document content. -}
-init : String -> LocalDocState -> Doc DocModel -> DocModel -> Version -> List String
+init : DocId -> LocalDocState -> Doc DocModel -> DocModel -> Version -> DocList
                                                                              -> List Id -> Model
-init docId docState doc docModel lastStored docIds idPool =
+init docId docState doc docModel lastStored docList idPool =
   { cache = docModel
-  , docIds = docIds
+  , docList = docList
   , docId = docId
   , boxId = docState.boxId
   -- box renderers
@@ -113,6 +113,7 @@ type Msg
   | NoOp
 
 
+-- Note: relies on ToolDef, so can not be part of ModelBase
 type alias LocalDocState =
   { boxId : BoxId
   , tool : ToolDef.Model

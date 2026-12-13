@@ -28,7 +28,7 @@ import View
 import Crdt.Doc as Doc
 
 import Browser
-import Html exposing (text)
+import Html exposing (pre, text)
 import Json.Decode as D
 import Json.Encode as E
 import String exposing (fromInt)
@@ -38,11 +38,11 @@ import String exposing (fromInt)
 -- PORTS
 
 
-port initWebsocket : String -> Cmd msg -- docId
+port initWebsocket : Id -> Cmd msg -- docId
 
 port modelReady : () -> Cmd msg
 
-port store : (String, E.Value, E.Value) -> Cmd msg -- docId, docState, doc
+port store : (Id, E.Value, E.Value) -> Cmd msg -- docId, docState, doc
 
 port outgoing : E.Value -> Cmd msg
 
@@ -62,15 +62,15 @@ port onScroll : (Point -> msg) -> Sub msg
 -}
 type alias LaunchState =
   { replicaId : String
-  , docId : Maybe String            -- Not available for 5️⃣ "Empty doc"
-  , docState : Maybe LocalDocState  -- Not available for 5️⃣ "Empty doc" and 2️⃣ "Remote doc"
-  , doc : Maybe E.Value             -- Not available for 5️⃣ "Empty doc" and 2️⃣ "Remote doc"
-  , docIds : List String
+  , docId : Maybe DocId             -- Nothing for 5️⃣ "Empty doc"
+  , docState : Maybe LocalDocState  -- Nothing for 5️⃣ "Empty doc" and 2️⃣ "Remote doc"
+  , doc : Maybe E.Value             -- Nothing for 5️⃣ "Empty doc" and 2️⃣ "Remote doc"
+  , docList : DocList
   }
 
 
 type AppState
-  = Fetching String String String (List String) (List Id) -- replicaId docId hash docIds idPool
+  = Fetching String DocId String DocList (List Id) -- replicaId docId hash docList idPool
   | Running Model
   | Error String -- message
 
@@ -94,14 +94,14 @@ main =
 init : (E.Value, String, List Id) -> (AppState, Cmd Msg)
 init (launchState, hash, idPool) =
   case decode launchState of
-    Ok {replicaId, docId, docState, doc, docIds} ->
+    Ok {replicaId, docId, docState, doc, docList} ->
       case (docId, docState, doc) of
         (Just docId_, Just docState_, Just ops) ->
           let
             _ = Console.info "Main.init" "1️⃣ Local doc (Id from URL) / 4️⃣ (Id from DB)"
           in
           idPool
-            |> initModel replicaId docId_ docState_ ops docIds
+            |> initModel replicaId docId_ docState_ ops docList
             |> initCmd hash
             |> performOutcome
             |> Model.map Running
@@ -118,8 +118,8 @@ init (launchState, hash, idPool) =
           let
             _ = Console.info "Main.init" "2️⃣ Remote doc"
           in
-          ( Fetching replicaId docId_ hash docIds idPool
-          , initWebsocket docId_
+          ( Fetching replicaId docId_ hash docList idPool
+          , initWebsocket (fromDocId docId_)
           )
         _ ->
           let
@@ -130,13 +130,13 @@ init (launchState, hash, idPool) =
       let
         _ = Console.logError "Main.init" "Decoding LaunchState failed" e
       in
-      (Error "Decoding LaunchState failed", Cmd.none)
+      (Error ("Decoding LaunchState failed: " ++ D.errorToString e), Cmd.none)
 
 
 initCmd : String -> Model -> Outcome
 initCmd hash model =
   model
-    |> Model.with (initWebsocket << .docId)
+    |> Model.with (initWebsocket << fromDocId << .docId)
     |> Model.mergeCmd (modelReady ())
     |> Outcome.mapper (Nav.init hash)
 
@@ -145,9 +145,9 @@ emptyCmd : String -> Model -> Outcome
 emptyCmd hash model =
   model
     |> initCmd hash
-    |> Outcome.mergeCmd (Tool.storeMeta model.docId)
-    -- store just created empty doc, override Nav.init directive (NoStore)
-    -- for sending rely on WebSocket's initial send ### FIXME: store/fetch-send synchronization?
+    |> Outcome.mergeCmd (Tool.storeLastDocId (fromDocId model.docId))
+    -- Store just created empty doc, override Nav.init directive (NoStore).
+    -- For sending rely on WebSocket's initial send ### FIXME: store/fetch-send synchronization?
     |> Outcome.mapDir (always (Directives StoreOnly NoUndo))
 
 
@@ -155,7 +155,7 @@ remoteCmd : String -> Model -> Outcome
 remoteCmd hash model =
   model
     |> Nav.init hash
-    |> Outcome.mergeCmd (Tool.storeMeta model.docId)
+    |> Outcome.mergeCmd (Tool.storeLastDocId (fromDocId model.docId))
     |> Outcome.mergeCmd (modelReady ())
     |> Outcome.mapDir (always (Directives StoreOnly NoUndo)) -- override Nav.init directives
 
@@ -163,13 +163,13 @@ remoteCmd hash model =
 {- Creates initial Model from database content.
 Database content is passed separately: local state and synced state. ### FIXDOC
 -}
-initModel : String -> String -> LocalDocState -> E.Value -> List String -> List Id -> Model
-initModel replicaId docId docState ops docIds idPool =
+initModel : String -> DocId -> LocalDocState -> E.Value -> DocList -> List Id -> Model
+initModel replicaId docId docState ops docList idPool =
   case Crdt.decodeDoc ops replicaId of
     Just (doc, docModel, _) ->
       let
         lastStored = Doc.version doc
-        model = Model.init docId docState doc docModel lastStored docIds idPool
+        model = Model.init docId docState doc docModel lastStored docList idPool
         bytes = model |> Console.toString |> String.length |> fromInt
         _ = Console.info "Main.initModel" ("decoded model: " ++ bytes ++ " bytes")
       in
@@ -184,14 +184,15 @@ initModel replicaId docId docState ops docIds idPool =
 {- GotDocument message handler: a document which does not yet exist locally (no ops, not local
 doc state) has arrived from server. ### FIXDOC
 -}
-remoteDocument : String -> String -> E.Value -> String -> List String -> List Id
+remoteDocument : String -> DocId -> E.Value -> String -> DocList -> List Id
                                                                           -> (AppState, Cmd Msg)
-remoteDocument replicaId docId ops hash docIds idPool =
+remoteDocument replicaId docId ops hash docList idPool =
   case Crdt.decodeDoc ops replicaId of
     Just (doc, docModel, version) ->
       let
         docState = LocalDocState docModel.rootBoxId ToolDef.init -- TODO: init via query params?
-        model = Model.init docId docState doc docModel version (docId :: docIds) idPool
+        docInfo = DocInfo docId docModel.name
+        model = Model.init docId docState doc docModel version (docInfo :: docList) idPool
         bytes = model |> Console.toString |> String.length |> fromInt
         _ = Console.info "Main.remoteDocument" ("decoded model: " ++ bytes ++ " bytes")
       in
@@ -214,13 +215,15 @@ emptyModel replicaId idPool =
   case idPool of
     docId_ :: rootId :: pool ->
       let
-        docId = "d-" ++ docId_
+        docId = DocId ("d-" ++ docId_)
+        docName = "Instance 1" -- ### TODO
+        docInfo = DocInfo docId docName
         rootBoxId = BoxId (TopicId rootId)
         _ = Console.info "Main.emptyModel"
-          {replicaId = replicaId, docId = docId, rootBoxId = rootId}
+          {replicaId = replicaId, docId = docId, docName = docName, rootBoxId = rootId}
       in
-      Model.empty replicaId docId rootBoxId pool
-        |> defaultContent rootBoxId
+      Model.empty replicaId docInfo rootBoxId pool
+        |> defaultContent docName rootBoxId
         |> TopicMap.defaultContent
     _ ->
       Console.logError "Main.emptyModel" "Not enough IDs available" errorModel
@@ -229,8 +232,8 @@ emptyModel replicaId idPool =
 {- Creates default content for newly created empty document.
 Root topic, root box, store root box ID. ### Revise?
 -}
-defaultContent : BoxId -> Model -> Model
-defaultContent (BoxId topicId as rootBoxId) model =
+defaultContent : String -> BoxId -> Model -> Model
+defaultContent docName (BoxId topicId as rootBoxId) model =
   let
     -- root topic
     topicSize = TextSize (Size 0 0) (Size 0 0)
@@ -240,15 +243,20 @@ defaultContent (BoxId topicId as rootBoxId) model =
     rootBox = Box rootBoxId itemSetId Dict.empty Renderer.default
   in
   model_
-    |> Crdt.createTopic rootTopic -- low-level call with given ID
+    |> Crdt.setName docName
     |> Crdt.setRootBoxId rootBoxId
+    |> Crdt.createTopic rootTopic -- low-level call with given ID
     |> Box.createItemSet (ItemSet itemSetId [])
     |> Box.create rootBox
 
 
+-- TODO: drop
 errorModel : Model
 errorModel =
-  Model.empty "### ID" "### ID" (BoxId (TopicId "### ID")) [] -- TODO
+  let
+    docInfo = DocInfo (DocId "### ID") "### Name"
+  in
+  Model.empty "### ID" docInfo (BoxId (TopicId "### ID")) []
 
 
 
@@ -265,7 +273,9 @@ view appState =
         Running model ->
           View.running model
         Error message ->
-          [ text ("ERROR: " ++ message) ]
+          [ pre []
+              [ text ("ERROR: " ++ message) ]
+          ]
     )
 
 
@@ -282,10 +292,10 @@ update msg appState =
         _ -> Console.infoGroup msg
   in
   case appState of
-    Fetching replicaId docId hash docIds idPool ->
+    Fetching replicaId docId hash docList idPool ->
       case msg of
         GotDocument doc ->
-          remoteDocument replicaId docId doc hash docIds idPool
+          remoteDocument replicaId docId doc hash docList idPool
         _ ->
           let
             _ = Console.logError "Main.update" "Unexpected message" msg
@@ -369,7 +379,7 @@ performOutcomeWith prevModel {model, cmd, directives} =
       ( model__
       , Cmd.batch
           [ cmd
-          , store (model__.docId, encodeDocState model__, doc)
+          , store (fromDocId model__.docId, encodeDocState model__, doc)
           , if shouldSend then outgoing doc else Cmd.none
           ]
       )
@@ -426,7 +436,8 @@ setScroll pos model =
 encodeDocState : Model -> E.Value
 encodeDocState model =
   E.object
-    [ ("boxId", encodeBoxId model.boxId)
+    [ ("name", E.string model.cache.name)
+    , ("boxId", encodeBoxId model.boxId)
     -- feature modules
     , ("tool", ToolDef.encode model.tool)
     ]
@@ -438,16 +449,29 @@ decode launchState =
     launchStateDecoder =
       D.map5 LaunchState
         (D.field "replicaId" D.string)
-        (D.field "docId" (D.nullable D.string))
+        (D.field "docId" (D.nullable docIdDecoder))
         (D.field "docState" (D.nullable docStateDecoder))
         (D.field "doc" (D.nullable D.value))
-        (D.field "docIds" (D.list D.string))
+        (D.field "docList" (D.list docInfoDecoder))
 
 
+    docInfoDecoder : D.Decoder DocInfo
+    docInfoDecoder =
+      D.map2 DocInfo
+        (D.field "id" docIdDecoder)
+        (D.field "name" D.string)
+
+
+    docStateDecoder : D.Decoder LocalDocState
     docStateDecoder =
       D.map2 LocalDocState
         (D.field "boxId" boxIdDecoder)
         (D.field "tool" ToolDef.decoder)
+
+
+    docIdDecoder : D.Decoder DocId
+    docIdDecoder =
+      D.map DocId D.string
   in
   launchState
     |> D.decodeValue launchStateDecoder

@@ -1,8 +1,8 @@
-module ModelBase exposing (Id, TopicId(..), AssocId(..), ItemId(..), AssocIds,
-  Topic, Icon, TextSize, Size, SizeField(..), Point, Rectangle, Assoc, AssocType(..), ItemSet,
-  SetItem, Box, BoxId(..), Level, BoxPath, Target, BoxTarget, BoxTopic, Expansion(..), ImageId,
-  Attrs, PointerType, toTopicId, toAssocId, toBoxId, fromBoxId, maybeTopicId, maybeAssocId,
-  encodeBoxId, topicIdDecoder, boxIdDecoder)
+module ModelBase exposing (DocList, DocInfo, Id, DocId(..), TopicId(..), AssocId(..),
+  ItemId(..), AssocIds, Topic, Icon, TextSize, Size, SizeField(..), Point, Rectangle, Assoc,
+  AssocType(..), ItemSet, SetItem, Box, BoxId(..), Level, BoxPath, Target, BoxTarget, BoxTopic,
+  Expansion(..), ImageId, Attrs, PointerType, fromDocId, toTopicId, toAssocId, toBoxId,
+  fromBoxId, maybeTopicId, maybeAssocId, encodeBoxId, topicIdDecoder, boxIdDecoder)
 
 import Renderer exposing (Renderer)
 
@@ -11,6 +11,18 @@ import Html exposing (Attribute)
 import Json.Decode as D
 import Json.Encode as E
 
+
+
+-- Document
+
+type alias DocList =
+  List DocInfo
+
+
+type alias DocInfo =
+  { id : DocId
+  , name : String
+  }
 
 
 -- Item
@@ -71,6 +83,10 @@ type alias Rectangle =
 type alias Id = String
 
 
+type DocId
+  = DocId Id
+
+
 type TopicId
   = TopicId Id
 
@@ -88,21 +104,30 @@ type BoxId
   = BoxId TopicId
 
 
+fromDocId : DocId -> Id
+fromDocId (DocId id) =
+  id
+
+
+-- TODO: rename fromTopicId
 toTopicId : TopicId -> Id
 toTopicId (TopicId id) =
   id
 
 
+-- TODO: rename fromAssocId
 toAssocId : AssocId -> Id
 toAssocId (AssocId id) =
   id
 
 
+-- TODO: rename fromBoxId
 toBoxId : BoxId -> Id
 toBoxId (BoxId (TopicId id)) =
   id
 
 
+-- TODO: rename toTopicId
 fromBoxId : BoxId -> TopicId
 fromBoxId (BoxId id) =
   id

@@ -38,7 +38,7 @@ sub =
 
 type Hash
   = Box BoxId
-  | Doc String -- docId
+  | Doc DocId
   | NoHash
 
 
@@ -74,9 +74,9 @@ toBox boxId =
   to (toBoxId boxId)
 
 
-toDoc : Id -> Cmd Msg
-toDoc docId =
-  to docId
+toDoc : DocId -> Cmd Msg
+toDoc (DocId id) =
+  to id
 
 
 to : Id -> Cmd Msg
@@ -190,7 +190,7 @@ readHash hash =
         id = String.dropLeft 1 hash
       in
       if String.startsWith "d-" id then
-        Doc id
+        Doc (DocId id)
       else
         Box (BoxId (TopicId id))
     else

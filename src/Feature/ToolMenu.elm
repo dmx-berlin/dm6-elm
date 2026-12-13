@@ -74,16 +74,16 @@ viewDocuments : Model -> Html Msg
 viewDocuments model =
   ul
     docListStyle
-    ( model.docIds
+    ( model.docList
         |> List.map
-          (\docId ->
+          (\{id, name} ->
             li
-              ( [ onClick (Tool (ToolDef.SwitchDoc docId))
+              ( [ onClick (Tool (ToolDef.SwitchDoc id))
                 , Events.onPointerDownStop NoOp
                 ]
-                ++ docItemStyle docId model
+                ++ docItemStyle id model
               )
-              [ text docId ]
+              [ text name ]
           )
     )
 
@@ -98,7 +98,7 @@ docListStyle =
   ]
 
 
-docItemStyle : Id -> Model -> Attrs Msg
+docItemStyle : DocId -> Model -> Attrs Msg
 docItemStyle docId model =
   let
     selectionStyle =

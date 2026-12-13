@@ -48,10 +48,10 @@ async function launchState() {
   const docId = docIdFromUrl || docIdFromDB     // may be null
   const docState = docId ? await store.getLocal(docId) : null
   const doc = docState ? await store.getDoc(docId) : null
-  const docIds = await store.getDocIds()
+  const docList = await store.getDocList()
 
   return {
-    replicaId, docId, docState, doc, docIds
+    replicaId, docId, docState, doc, docList
   }
 }
 
@@ -72,8 +72,8 @@ app.ports.store.subscribe(([docId, docState, doc]) => {
   store.put(docId, docState, doc)
 })
 
-app.ports.storeMeta.subscribe(docId => {
-  store.putMeta(docId)
+app.ports.storeLastDocId.subscribe(docId => {
+  store.putLastDocId(docId)
 })
 
 // WebSocket
