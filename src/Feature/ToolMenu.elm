@@ -1,7 +1,7 @@
 module Feature.ToolMenu exposing (view)
 
 import Config as C
-import Feature.ToolBase as ToolBase
+import Feature.ToolBase exposing (isActiveDoc, viewIconButton)
 import Feature.ToolDef as ToolDef exposing (LineStyle(..))
 import Model exposing (Model, Msg(..))
 import ModelBase exposing (..)
@@ -9,8 +9,8 @@ import Shared.Events as Events
 import Shared.ViewBase as VB
 
 import Html exposing (Html, div, text, button, input, label, a, ul, li)
-import Html.Attributes exposing (style, name, type_, checked, href)
-import Html.Events exposing (onClick)
+import Html.Attributes exposing (style, name, value, type_, checked, href)
+import Html.Events exposing (onClick, onInput)
 import String exposing (fromInt)
 
 
@@ -22,9 +22,11 @@ view model =
   in
   if model.tool.menu then
     [ div
-        menuStyle
+        ( [ Events.onPointerDownStop NoOp ]
+          ++ menuStyle
+        )
         [ div headingStyle [ text "Instances" ]
-        , viewDocuments model
+        , viewDocList model
         , viewDocumentToolbar
         , div
             []
@@ -49,42 +51,61 @@ view model =
     []
 
 
--- Documents
-
-viewDocumentToolbar : Html Msg
-viewDocumentToolbar =
-  div
-    toolbarStyle
-    [ ToolBase.viewIconButton "Edit Name" "edit-3" 20 ToolDef.EditDoc False NoOp []
-    , ToolBase.viewIconButton "Share" "share" 20 ToolDef.Share False NoOp []
-    , ToolBase.viewIconButton "Delete" "trash" 20 ToolDef.DeleteDoc False NoOp []
-    , ToolBase.viewIconButton "Export" "log-out" 20 ToolDef.Export False NoOp []
-    ]
-
-
-toolbarStyle : Attrs Msg
-toolbarStyle =
-  [ style "display" "flex"
-  , style "gap" "8px"
-  , style "margin-bottom" "1.5em"
+menuStyle : Attrs Msg
+menuStyle =
+  [ style "font-size" <| fromInt C.toolFontSize ++ "px"
+  , style "position" "absolute"
+  , style "top" "32px"
+  , style "right" "10px"
+  , style "border" "1px solid lightgray"
+  , style "background-color" "white"
+  , style "padding" "24px 18px 16px"
+  , style "z-index" "5"
   ]
 
 
-viewDocuments : Model -> Html Msg
-viewDocuments model =
+-- Documents
+
+viewDocList : Model -> Html Msg
+viewDocList model =
+  let
+    viewItem : DocInfo -> (Attrs Msg, Html Msg)
+    viewItem ({id, name} as docInfo) =
+      if isEdit id then
+        ([], viewInput docInfo)
+      else
+        ( [ onClick (Tool (ToolDef.SwitchDoc id)) ]
+          ++ docItemStyle id model
+        , text name
+        )
+
+
+    viewInput : DocInfo -> Html Msg
+    viewInput docInfo =
+      input
+        ( [ value docInfo.name
+          , onInput (Tool << ToolDef.OnInput)
+          , Events.onEnterOrEsc (Tool ToolDef.LeaveEdit)
+          ]
+          ++ inputStyle
+        )
+        []
+
+
+    isEdit : DocId -> Bool
+    isEdit docId =
+      isActiveDoc docId model && model.tool.edit
+  in
   ul
     docListStyle
-    ( model.docList
-        |> List.map
-          (\{id, name} ->
-            li
-              ( [ onClick (Tool (ToolDef.SwitchDoc id))
-                , Events.onPointerDownStop NoOp
-                ]
-                ++ docItemStyle id model
-              )
-              [ text name ]
-          )
+    (model.docList
+      |> List.map
+        (\docInfo ->
+          let
+            (attrs, elem) = viewItem docInfo
+          in
+          li attrs [ elem ]
+        )
     )
 
 
@@ -102,7 +123,7 @@ docItemStyle : DocId -> Model -> Attrs Msg
 docItemStyle docId model =
   let
     selectionStyle =
-      if model.docId == docId then
+      if isActiveDoc docId model then
         [ style "background-color" C.toolbarColor
         , style "box-shadow" "lightgray 3px 3px 3px"
         ]
@@ -113,25 +134,42 @@ docItemStyle docId model =
   ++ selectionStyle
 
 
---
-
-menuStyle : Attrs Msg
-menuStyle =
-  [ style "font-size" <| fromInt C.toolFontSize ++ "px"
-  , style "position" "absolute"
-  , style "top" "32px"
-  , style "right" "10px"
-  , style "border" "1px solid lightgray"
-  , style "background-color" "white"
-  , style "padding" "24px 18px 16px"
-  , style "z-index" "5"
+inputStyle : Attrs Msg
+inputStyle =
+  -- ### FIXME: tool menu width increases in edit-mode (even more in Firefox compared to Chrome)
+  [ style "font-family" C.mainFont -- Default for <input> is "-apple-system" (on Mac)
+  , style "font-size" <| fromInt C.toolFontSize ++ "px"
+  , style "width" "calc(100% - 10px)"
+  , style "position" "relative"
+  , style "top" "1px"
+  , style "left" "5px"
   ]
 
 
+viewDocumentToolbar : Html Msg
+viewDocumentToolbar =
+  div
+    toolbarStyle
+    [ viewIconButton "Edit Name" "edit-3" 20 ToolDef.EnterEdit False NoOp []
+    , viewIconButton "Share" "share" 20 ToolDef.Share False NoOp []
+    , viewIconButton "Delete" "trash" 20 ToolDef.DeleteDoc False NoOp []
+    , viewIconButton "Export" "log-out" 20 ToolDef.Export False NoOp []
+    ]
+
+
+toolbarStyle : Attrs Msg
+toolbarStyle =
+  [ style "display" "flex"
+  , style "gap" "8px"
+  , style "margin-bottom" "1.5em"
+  ]
+
+
+--
+
 viewRadioButton : String -> ToolDef.Msg -> Bool -> Html Msg
 viewRadioButton label_ msg isChecked  =
-  label
-    [ Events.onPointerDownStop NoOp ]
+  label []
     [ input
       ( [ type_ "radio"
         , name "line-style"
@@ -148,9 +186,7 @@ viewRadioButton label_ msg isChecked  =
 viewTextButton : String -> ToolDef.Msg -> Html Msg
 viewTextButton label msg =
   button
-    ( [ onClick (Tool msg)
-      , Events.onPointerDownStop NoOp
-      ]
+    ( [ onClick (Tool msg) ]
       ++ textButtonStyle
     )
     [ text label ]

@@ -10,6 +10,7 @@ import Json.Encode as E
 
 type alias Model =
   { menu : Bool -- transient
+  , edit : Bool -- transient
   , lineStyle : LineStyle -- persistent (`local` store)
   }
 
@@ -17,6 +18,7 @@ type alias Model =
 init : Model
 init =
   { menu = False
+  , edit = False
   , lineStyle = Cornered
   }
 
@@ -36,7 +38,9 @@ type Msg
   -- Document Tools
   | SwitchDoc DocId
   | NewDoc
-  | EditDoc
+  | EnterEdit       -- \
+  | OnInput String  -- | Edit document name
+  | LeaveEdit       -- /
   | Share
   | DeleteDoc
   -- Map Tools
@@ -87,4 +91,4 @@ lineStyleDecoder lineStyle =
   case lineStyle of
     "Cornered" -> D.succeed Cornered
     "Straight" -> D.succeed Straight
-    _ -> D.fail <| "\"" ++ lineStyle ++ "\" is an invalid LineStyle"
+    _ -> D.fail ("\"" ++ lineStyle ++ "\" is an invalid LineStyle")

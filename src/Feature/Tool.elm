@@ -13,7 +13,7 @@ import Feature.Nav as Nav
 import Feature.Search as Search
 import Feature.Sel as Sel
 import Feature.Text as Text
-import Feature.ToolBase as ToolBase
+import Feature.ToolBase exposing (isActiveDoc, viewIconButton)
 import Feature.ToolDef as ToolDef
 import Feature.ToolMenu as ToolMenu
 import Model exposing (Model, Msg(..))
@@ -65,11 +65,11 @@ viewGlobalTools model =
     isAtHome = model.boxId == model.cache.rootBoxId
     iconSize = C.globalToolsIconSize
   in
-  [ ToolBase.viewIconButton "Show Home Map" "home" iconSize ToolDef.Home isAtHome
-      (Cancel Nothing) homeButtonStyle
+  [ viewIconButton "Show Home Map" "home" iconSize ToolDef.Home isAtHome (Cancel Nothing)
+      homeButtonStyle
   , Search.viewInput model
-  , ToolBase.viewIconButton "Settings" "menu" iconSize ToolDef.Menu False
-      (Cancel Nothing) homeButtonStyle
+  , viewIconButton "Settings" "menu" iconSize ToolDef.Menu False (Cancel Nothing)
+      homeButtonStyle
   ]
   ++ ToolMenu.view model
 
@@ -291,12 +291,12 @@ caretStyle =
 
 viewButton : String -> String -> ToolDef.Msg -> Bool -> Target -> Html Msg
 viewButton label icon msg isDisabled target =
-  ToolBase.viewIconButton label icon C.toolbarIconSize msg isDisabled (Cancel (Just target)) []
+  viewIconButton label icon C.toolbarIconSize msg isDisabled (Cancel (Just target)) []
 
 
 viewMapButton : String -> String -> ToolDef.Msg -> Bool -> Maybe Target -> Html Msg
 viewMapButton label icon msg isDisabled maybeTarget =
-  ToolBase.viewIconButton label icon C.mapToolbarIconSize msg isDisabled (Cancel maybeTarget) []
+  viewIconButton label icon C.mapToolbarIconSize msg isDisabled (Cancel maybeTarget) []
 
 
 
@@ -332,9 +332,17 @@ update msg ({model} as env) =
     ToolDef.NewDoc ->
       model
         |> Outcome.default -- ### TODO
-    ToolDef.EditDoc ->
+    ToolDef.EnterEdit ->
       model
-        |> Outcome.default -- ### TODO
+        |> setEdit True
+        |> Outcome.default
+    ToolDef.OnInput name ->
+      model
+        |> onInput name
+    ToolDef.LeaveEdit ->
+      model
+        |> setEdit False
+        |> Outcome.default
     ToolDef.Share ->
       model
         |> Outcome.default -- ### TODO
@@ -400,23 +408,37 @@ update msg ({model} as env) =
 -- Global Tools
 
 openMenu : Model -> Model
-openMenu model =
-  setMenu True model
+openMenu =
+  setMenu True
 
 
 closeMenu : Model -> Model
-closeMenu model =
-  setMenu False model
+closeMenu =
+  setMenu False
 
 
-setMenu : Bool -> Model -> Model
-setMenu isOpen ({tool} as model) =
-  { model | tool = { tool | menu = isOpen }}
+-- Document Tools
+
+onInput : String -> Model -> Outcome
+onInput name model =
+  model
+    -- update redundantly, source of truth is CRDT document
+    |> setDocName name
+    |> Crdt.setName name
+    --
+    |> Outcome.withDir (Directives Store NoUndo) -- TODO: undo
 
 
-setLineStyle : ToolDef.LineStyle -> Model -> Model
-setLineStyle lineStyle ({tool} as model) =
-  { model | tool = { tool | lineStyle = lineStyle }}
+setDocName : String -> Model -> Model
+setDocName name ({docList} as model) =
+  { model | docList = docList |> List.map
+      (\docInfo ->
+        if isActiveDoc docInfo.id model then
+          { docInfo | name = name }
+        else
+          docInfo
+      )
+  }
 
 
 -- Map Tools
@@ -538,3 +560,22 @@ toggleExpansion topicId boxId env =
   env
     |> Env.map toggle
     |> Env.autoSize
+
+
+
+-- MODIFY STATE
+
+
+setMenu : Bool -> Model -> Model
+setMenu isOpen ({tool} as model) =
+  { model | tool = { tool | menu = isOpen }}
+
+
+setEdit : Bool -> Model -> Model
+setEdit isEdit ({tool} as model) =
+  { model | tool = { tool | edit = isEdit }}
+
+
+setLineStyle : ToolDef.LineStyle -> Model -> Model
+setLineStyle lineStyle ({tool} as model) =
+  { model | tool = { tool | lineStyle = lineStyle }}

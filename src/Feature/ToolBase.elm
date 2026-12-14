@@ -1,8 +1,8 @@
-module Feature.ToolBase exposing (viewIconButton)
+module Feature.ToolBase exposing (isActiveDoc, viewIconButton)
 
 import Feature.Icon as Icon
 import Feature.ToolDef as ToolDef
-import Model exposing (Msg(..))
+import Model exposing (Model, Msg(..))
 import ModelBase exposing (..)
 import Shared.Events as Events
 
@@ -10,6 +10,18 @@ import Html exposing (Html, button)
 import Html.Attributes exposing (class, style, title, disabled)
 import Html.Events exposing (onClick)
 
+
+
+-- MODEL
+
+
+isActiveDoc : DocId -> Model -> Bool
+isActiveDoc docId model =
+  docId == model.docId
+
+
+
+-- VIEW
 
 
 viewIconButton : String -> String -> Int -> ToolDef.Msg -> Bool -> Msg -> Attrs Msg -> Html Msg

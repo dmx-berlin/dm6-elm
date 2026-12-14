@@ -21,7 +21,7 @@ type alias DocList =
 
 type alias DocInfo =
   { id : DocId
-  , name : String
+  , name : String -- redundant, source of truth is CRDT document (DocModel.name)
   }
 
 

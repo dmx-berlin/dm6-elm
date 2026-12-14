@@ -302,8 +302,8 @@ viewLabelTopic topic mapTopic boxPath model =
           [ text <| Topic.label topic ]
   in
   [ div
-    (iconBoxStyle mapTopic model)
-    [ Icon.viewTopicIcon topic.id C.topicIconSize topicIconStyle model ]
+      (iconBoxStyle mapTopic model)
+      [ Icon.viewTopicIcon topic.id C.topicIconSize topicIconStyle model ]
   , textElem
   ]
 
