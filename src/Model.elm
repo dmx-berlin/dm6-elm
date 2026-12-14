@@ -50,10 +50,10 @@ type alias Model =
 
 {- Create a Model for an empty document.
 -}
-empty : String -> DocInfo -> BoxId -> List Id -> Model
-empty replicaId docInfo rootBoxId idPool =
+empty : String -> DocInfo -> BoxId -> DocList -> List Id -> Model
+empty replicaId docInfo rootBoxId docList idPool =
   { cache = DocModel.empty docInfo.name rootBoxId
-  , docList = [ docInfo ]
+  , docList = docList
   , docId = docInfo.id
   , boxId = rootBoxId
   -- box renderers
@@ -83,8 +83,8 @@ init docId docState doc docModel lastStored docList idPool =
   , topicMap = TopicMapDef.init
   , topicList = TopicListDef.init
   -- feature modules
-  , id = (IdDef.init idPool)
-  , crdt = (CrdtDef.init doc lastStored)
+  , id = IdDef.init idPool
+  , crdt = CrdtDef.init doc lastStored
   , tool = docState.tool
   , text = TextDef.init
   , mouse = MouseDef.init

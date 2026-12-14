@@ -38,6 +38,8 @@ import String exposing (fromInt)
 
 port storeLastDocId : Id -> Cmd msg -- docId
 
+port newDoc : () -> Cmd msg
+
 port importJSON : () -> Cmd msg
 
 port exportJSON : () -> Cmd msg
@@ -331,7 +333,7 @@ update msg ({model} as env) =
         |> Outcome.mergeCmd (Nav.toDoc docId)
     ToolDef.NewDoc ->
       model
-        |> Outcome.default -- ### TODO
+        |> Outcome.withCmd (newDoc ())
     ToolDef.EnterEdit ->
       model
         |> setEdit True

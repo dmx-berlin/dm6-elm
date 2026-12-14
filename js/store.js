@@ -1,5 +1,5 @@
 export default {
-  init, upgrade, getLocal, getDoc, getDocList, put, putLastDocId, clear
+  init, upgrade, getLocal, getDoc, getDocList, put, putLastDocId, deleteLastDocId, clear
 }
 
 const localStore = 'local'
@@ -70,6 +70,12 @@ async function putLastDocId(docId) {
   console.log('🔸 store.putLastDocId', docId)
   const db = await dbPromise
   db.put(localStore, docId, 'last-doc-id')
+}
+
+async function deleteLastDocId() {
+  console.log('🔸 store.deleteLastDocId')
+  const db = await dbPromise
+  db.delete(localStore, 'last-doc-id')
 }
 
 async function clear() {

@@ -136,7 +136,7 @@ docItemStyle docId model =
 
 inputStyle : Attrs Msg
 inputStyle =
-  -- ### FIXME: tool menu width increases in edit-mode (even more in Firefox compared to Chrome)
+  -- ### FIXME: tool menu width increases in edit-mode (even more in Firefox than in Chrome)
   [ style "font-family" C.mainFont -- Default for <input> is "-apple-system" (on Mac)
   , style "font-size" <| fromInt C.toolFontSize ++ "px"
   , style "width" "calc(100% - 10px)"

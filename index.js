@@ -76,6 +76,11 @@ app.ports.storeLastDocId.subscribe(docId => {
   store.putLastDocId(docId)
 })
 
+app.ports.newDoc.subscribe(() => {
+  store.deleteLastDocId()
+  location = '/'
+})
+
 // WebSocket
 
 app.ports.initWebsocket.subscribe(docId => {
@@ -136,7 +141,7 @@ app.ports.reload.subscribe(() => {
   location.reload()
 })
 
-// Random IDs
+// ID Generator
 
 app.ports.idGenerator.subscribe(idCount => {
   app.ports.gotIds.send(

@@ -110,7 +110,7 @@ init (launchState, hash, idPool) =
             _ = Console.info "Main.init" "5️⃣ Empty doc"
           in
           idPool
-            |> emptyModel replicaId
+            |> emptyModel replicaId docList
             |> emptyCmd hash
             |> performOutcome
             |> Model.map Running
@@ -210,19 +210,19 @@ remoteDocument replicaId docId ops hash docList idPool =
 {- Create initial Model when no database exists.
 Populate it with default content, that is root topic/box + renderer specific model.
 -}
-emptyModel : String -> List Id -> Model
-emptyModel replicaId idPool =
+emptyModel : String -> DocList -> List Id -> Model
+emptyModel replicaId docList idPool =
   case idPool of
     docId_ :: rootId :: pool ->
       let
         docId = DocId ("d-" ++ docId_)
-        docName = "Instance 1" -- ### TODO
+        docName = "Instance " ++ fromInt (List.length docList + 1)
         docInfo = DocInfo docId docName
         rootBoxId = BoxId (TopicId rootId)
         _ = Console.info "Main.emptyModel"
           {replicaId = replicaId, docId = docId, docName = docName, rootBoxId = rootId}
       in
-      Model.empty replicaId docInfo rootBoxId pool
+      Model.empty replicaId docInfo rootBoxId (docInfo :: docList) pool
         |> defaultContent docName rootBoxId
         |> TopicMap.defaultContent
     _ ->
@@ -256,7 +256,7 @@ errorModel =
   let
     docInfo = DocInfo (DocId "### ID") "### Name"
   in
-  Model.empty "### ID" docInfo (BoxId (TopicId "### ID")) []
+  Model.empty "### ID" docInfo (BoxId (TopicId "### ID")) [] []
 
 
 
