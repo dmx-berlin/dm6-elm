@@ -12,16 +12,13 @@ ops
 local
 -----
 
-"replicaId" | "r-u56f"
-"lastDocId" | "d-jh23"
+"last-doc-id" | "d-jh23"
 
-"docIds"    | ["d-jh23", "d-k4i6", ...]
+"d-jh23"      | { "boxId": "5845",                    \ represented in
+                  "tool": {"lineStyle": "Cornered"}   / running Model
+                }
 
-"d-jh23"    | { "boxId": "5845",                    \ represented in
-                "tool": {"lineStyle": "Cornered"}   / running Model
-              }
-
-"d-k4i6"    | { "boxId": ...
+"d-k4i6"      | { "boxId": ...
 ...
 
 
@@ -47,7 +44,7 @@ URL w/o docId
     -> Elm.init <- replicaId ☑️, docId ☑️ (read from local DB), doc ☑️
     -> init model (replicaId, docId, doc)
     -> RUNNING
-  No DB 5️⃣
+  No DB 3️⃣
     -> Elm.init <- replicaId ☑️, ❌, ❌
     -> BOOTSTRAPPING (wait for IDs)
       -> replicaId ☑️, docId ☑️
@@ -55,14 +52,13 @@ URL w/o docId
       -> store model❓
       -> RUNNING
 
-                                                  LocalDocState
-                              LaunchState         -------------
-                              --------------------------------------
-4️⃣ Local doc (Id from DB)     replicaId   docId   boxId   tool   ops
-1️⃣ Local doc (Id from URL)    replicaId   docId   boxId   tool   ops     # -> store docId
-2️⃣ Remote doc                 replicaId   docId   *       *      -       # ops initial server push
-5️⃣ Empty doc                  replicaId   -       -       -      -       # ops default document
+                                     LocalDocState
+                 LaunchState         -------------
+                 --------------------------------------
+1️⃣ Local doc     replicaId   docId   boxId   tool   ops
+2️⃣ Remote doc    replicaId   docId   *       *      -       # ops initial server push
+3️⃣ Empty doc     replicaId   -       -       -      -       # ops default document
 
-                                                  * could initialize boxId/tool from query params
+                                     * could initialize boxId/tool from query params
 
 

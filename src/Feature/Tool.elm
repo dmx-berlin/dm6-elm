@@ -1,5 +1,5 @@
 port module Feature.Tool exposing (ToolbarPos, viewGlobalTools, viewMapTools, viewToolbar,
-  viewTopicTools, closeMenu, storeLastDocId, update)
+  viewTopicTools, closeMenu, update)
 
 import Assoc
 import Box
@@ -39,8 +39,6 @@ import String exposing (fromInt)
 port newDoc : () -> Cmd msg
 
 port shareDoc : Id -> Cmd msg -- docId
-
-port storeLastDocId : Id -> Cmd msg -- docId
 
 port importJSON : () -> Cmd msg
 
@@ -331,8 +329,7 @@ update msg ({model} as env) =
     -- Document Tools
     ToolDef.SwitchDoc (DocId id as docId) ->
       model
-        |> Outcome.withCmd (storeLastDocId id)
-        |> Outcome.mergeCmd (Nav.toDoc docId)
+        |> Outcome.withCmd (Nav.toDoc docId)
     ToolDef.NewDoc ->
       model
         |> Outcome.withCmd (newDoc ())

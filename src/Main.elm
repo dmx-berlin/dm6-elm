@@ -44,6 +44,8 @@ port modelReady : () -> Cmd msg
 
 port store : (Id, E.Value, E.Value) -> Cmd msg -- docId, docState, doc
 
+port storeLastDocId : Id -> Cmd msg -- docId
+
 port outgoing : E.Value -> Cmd msg
 
 
@@ -62,9 +64,9 @@ port onScroll : (Point -> msg) -> Sub msg
 -}
 type alias LaunchState =
   { replicaId : String
-  , docId : Maybe DocId             -- Nothing for 5️⃣ "Empty doc"
-  , docState : Maybe LocalDocState  -- Nothing for 5️⃣ "Empty doc" and 2️⃣ "Remote doc"
-  , doc : Maybe E.Value             -- Nothing for 5️⃣ "Empty doc" and 2️⃣ "Remote doc"
+  , docId : Maybe DocId             -- Nothing for 3️⃣ "Empty doc"
+  , docState : Maybe LocalDocState  -- Nothing for 3️⃣ "Empty doc" and 2️⃣ "Remote doc"
+  , doc : Maybe E.Value             -- Nothing for 3️⃣ "Empty doc" and 2️⃣ "Remote doc"
   , docList : DocList
   }
 
@@ -98,7 +100,7 @@ init (launchState, hash, idPool) =
       case (docId, docState, doc) of
         (Just docId_, Just docState_, Just ops) ->
           let
-            _ = Console.info "Main.init" "1️⃣ Local doc (Id from URL) / 4️⃣ (Id from DB)"
+            _ = Console.info "Main.init" "1️⃣ Local doc"
           in
           idPool
             |> initModel replicaId docId_ docState_ ops docList
@@ -107,7 +109,7 @@ init (launchState, hash, idPool) =
             |> Model.map Running
         (Nothing, Nothing, Nothing) ->
           let
-            _ = Console.info "Main.init" "5️⃣ Empty doc"
+            _ = Console.info "Main.init" "3️⃣ Empty doc"
           in
           idPool
             |> emptyModel replicaId docList
@@ -135,8 +137,12 @@ init (launchState, hash, idPool) =
 
 initCmd : String -> Model -> Outcome
 initCmd hash model =
+  let
+    docId = fromDocId model.docId
+  in
   model
-    |> Model.with (initWebsocket << fromDocId << .docId)
+    |> Model.cmd (storeLastDocId docId)
+    |> Model.mergeCmd (initWebsocket docId)
     |> Model.mergeCmd (modelReady ())
     |> Outcome.mapper (Nav.init hash)
 
@@ -145,9 +151,9 @@ emptyCmd : String -> Model -> Outcome
 emptyCmd hash model =
   model
     |> initCmd hash
-    |> Outcome.mergeCmd (Tool.storeLastDocId (fromDocId model.docId))
     -- Store just created empty doc, override Nav.init directive (NoStore).
-    -- For sending rely on WebSocket's initial send ### FIXME: store/fetch-send synchronization?
+    -- For sending rely on WebSocket handshake ("initial send").
+    -- ### FIXME: store/fetch-send synchronization?
     |> Outcome.mapDir (always (Directives StoreOnly NoUndo))
 
 
@@ -155,9 +161,11 @@ remoteCmd : String -> Model -> Outcome
 remoteCmd hash model =
   model
     |> Nav.init hash
-    |> Outcome.mergeCmd (Tool.storeLastDocId (fromDocId model.docId))
+    |> Outcome.mergeCmd (storeLastDocId (fromDocId model.docId))
     |> Outcome.mergeCmd (modelReady ())
-    |> Outcome.mapDir (always (Directives StoreOnly NoUndo)) -- override Nav.init directives
+    -- Store just received doc, override Nav.init directive (NoStore).
+    -- Sending to server not required as just received from server.
+    |> Outcome.mapDir (always (Directives StoreOnly NoUndo))
 
 
 {- Creates initial Model from database content.

@@ -71,7 +71,7 @@ app.ports.storeLastDocId.subscribe(docId => {
 // Documents
 
 app.ports.newDoc.subscribe(() => {
-  store.deleteLastDocId()   // forces "5️⃣ Empty doc" launch
+  store.deleteLastDocId()   // forces "3️⃣ Empty doc" launch
   location = '/'            // relaunches without any (docId) hash
 })
 
