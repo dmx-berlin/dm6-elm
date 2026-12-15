@@ -55,14 +55,6 @@ async function launchState() {
   }
 }
 
-// returns docId (string) or undefined
-function getDocId(hash) {
-  const val = hash.substr(1)
-  if (val.startsWith('d-')) {
-    return val
-  }
-}
-
 // Storage
 
 app.ports.store.subscribe(([docId, docState, doc]) => {
@@ -76,10 +68,37 @@ app.ports.storeLastDocId.subscribe(docId => {
   store.putLastDocId(docId)
 })
 
+// Documents
+
 app.ports.newDoc.subscribe(() => {
-  store.deleteLastDocId()
-  location = '/'
+  store.deleteLastDocId()   // forces "5️⃣ Empty doc" launch
+  location = '/'            // relaunches without any (docId) hash
 })
+
+app.ports.shareDoc.subscribe(docId => {
+  const url = location.origin + '/#' + docId
+  navigator.clipboard.writeText(url)
+  showToast()
+})
+
+function showToast() {
+  const toast = document.createElement('div')
+  toast.textContent = 'Copied!'
+  Object.assign(toast.style, {
+    position: 'absolute',
+    top: '92px',
+    left: '60px',
+    backgroundColor: 'black',
+    color: 'white',
+    padding: '5px 10px 5px',
+    borderRadius: '7px'
+  })
+  document.getElementById('tool-menu').appendChild(toast)
+  toast.animate(
+    {opacity: 0},
+    {delay: 800, duration: 200}
+  ).onfinish = () => toast.remove()
+}
 
 // WebSocket
 
@@ -107,7 +126,7 @@ app.ports.outgoing.subscribe(doc => {
   ws.send(doc)
 })
 
-// Model-ready ### TODO: revise
+// Model-ready
 
 app.ports.modelReady.subscribe(() => {
   requestAnimationFrame(registerScrollHandler)
@@ -140,6 +159,14 @@ app.ports.setHash.subscribe(hash => {
 app.ports.reload.subscribe(() => {
   location.reload()
 })
+
+// returns docId (string) or undefined
+function getDocId(hash) {
+  const val = hash.substr(1)
+  if (val.startsWith('d-')) {
+    return val
+  }
+}
 
 // ID Generator
 

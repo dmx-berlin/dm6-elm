@@ -36,9 +36,11 @@ import String exposing (fromInt)
 -- PORTS
 
 
-port storeLastDocId : Id -> Cmd msg -- docId
-
 port newDoc : () -> Cmd msg
+
+port shareDoc : Id -> Cmd msg -- docId
+
+port storeLastDocId : Id -> Cmd msg -- docId
 
 port importJSON : () -> Cmd msg
 
@@ -347,7 +349,7 @@ update msg ({model} as env) =
         |> Outcome.default
     ToolDef.Share ->
       model
-        |> Outcome.default -- ### TODO
+        |> Outcome.withCmd (shareDoc (fromDocId model.docId))
     ToolDef.DeleteDoc ->
       model
         |> Outcome.default -- ### TODO

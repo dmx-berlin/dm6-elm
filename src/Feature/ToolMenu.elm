@@ -9,7 +9,7 @@ import Shared.Events as Events
 import Shared.ViewBase as VB
 
 import Html exposing (Html, div, text, button, input, label, a, ul, li)
-import Html.Attributes exposing (style, name, value, type_, checked, href)
+import Html.Attributes exposing (id, style, name, value, type_, checked, href)
 import Html.Events exposing (onClick, onInput)
 import String exposing (fromInt)
 
@@ -22,7 +22,9 @@ view model =
   in
   if model.tool.menu then
     [ div
-        ( [ Events.onPointerDownStop NoOp ]
+        ( [ id "tool-menu"
+          , Events.onPointerDownStop NoOp
+          ]
           ++ menuStyle
         )
         [ div headingStyle [ text "Instances" ]
@@ -168,7 +170,7 @@ viewDocumentToolbar =
 toolbarStyle : Attrs Msg
 toolbarStyle =
   [ style "display" "flex"
-  , style "gap" "8px"
+  , style "gap" "10px"
   , style "margin-bottom" "1.5em"
   ]
 
