@@ -31,7 +31,7 @@ view model =
         , div
             []
             [ viewTextButton "New" ToolDef.NewDoc
-            , VB.hGap 20
+            , VB.hGap 20 -- TODO: use style instead
             , viewTextButton "Import" ToolDef.Import
             ]
         , VB.vGap 32
@@ -53,14 +53,22 @@ view model =
 
 menuStyle : Attrs Msg
 menuStyle =
-  [ style "font-size" <| fromInt C.toolFontSize ++ "px"
+  [ style "font-size" <| fromInt C.toolMenuFontSize ++ "px"
   , style "position" "absolute"
   , style "top" "32px"
   , style "right" "10px"
+  , style "width" "220px"
   , style "border" "1px solid lightgray"
   , style "background-color" "white"
   , style "padding" "24px 18px 16px"
   , style "z-index" "5"
+  ]
+
+
+headingStyle : Attrs Msg
+headingStyle =
+  [ style "font-weight" "bold"
+  , style "margin-bottom" "14px"
   ]
 
 
@@ -113,7 +121,7 @@ docListStyle : Attrs Msg
 docListStyle =
   [ style "display" "flex"
   , style "flex-direction" "column"
-  , style "gap" "0.6em"
+  , style "gap" "7px"
   , style "list-style-type" "none"
   , style "padding-left" "0"
   ]
@@ -130,19 +138,19 @@ docItemStyle docId model =
       else
         []
   in
-  [ style "padding" "0.3em 0.5em 0.2em" ]
+  [ style "padding" "5px 6px 3px" ]
   ++ selectionStyle
 
 
 inputStyle : Attrs Msg
 inputStyle =
-  -- ### FIXME: tool menu width increases in edit-mode (even more in Firefox than in Chrome)
   [ style "font-family" C.mainFont -- Default for <input> is "-apple-system" (on Mac)
-  , style "font-size" <| fromInt C.toolFontSize ++ "px"
-  , style "width" "calc(100% - 10px)"
+  , style "font-size" <| fromInt C.toolMenuFontSize ++ "px"
+  , style "width" "calc(100% - 8px)"
   , style "position" "relative"
   , style "top" "1px"
-  , style "left" "5px"
+  , style "left" "1px"
+  , style "padding" "2px 3px 2px"
   ]
 
 
@@ -167,6 +175,15 @@ toolbarStyle =
 
 --
 
+viewTextButton : String -> ToolDef.Msg -> Html Msg
+viewTextButton label msg =
+  button
+    ( [ onClick (Tool msg) ]
+      ++ textButtonStyle
+    )
+    [ text label ]
+
+
 viewRadioButton : String -> ToolDef.Msg -> Bool -> Html Msg
 viewRadioButton label_ msg isChecked  =
   label []
@@ -183,32 +200,16 @@ viewRadioButton label_ msg isChecked  =
     ]
 
 
-viewTextButton : String -> ToolDef.Msg -> Html Msg
-viewTextButton label msg =
-  button
-    ( [ onClick (Tool msg) ]
-      ++ textButtonStyle
-    )
-    [ text label ]
-
-
-headingStyle : Attrs Msg
-headingStyle =
-  [ style "font-weight" "bold"
-  , style "margin-bottom" "14px"
+textButtonStyle : Attrs Msg
+textButtonStyle =
+  [ style "font-family" C.mainFont
+  , style "font-size" <| fromInt C.toolMenuFontSize ++ "px"
   ]
 
 
 radioButtonStyle : Attrs Msg
 radioButtonStyle =
   [ style "margin" "0 6px 0 0" ]
-
-
-textButtonStyle : Attrs Msg
-textButtonStyle =
-  [ style "font-family" C.mainFont
-  , style "font-size" <| fromInt C.toolFontSize ++ "px"
-  ]
 
 
 -- About
