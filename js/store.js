@@ -1,5 +1,6 @@
 export default {
-  init, upgrade, getLocal, getDoc, getDocList, put, putLastDocId, deleteLastDocId, clear
+  init, upgrade, getLocal, getDoc, getDocList, put, putLastDocId, deleteLocal, deleteDoc,
+  clear
 }
 
 const localStore = 'local'
@@ -23,17 +24,13 @@ async function getLocal(key) {
   return await db.get(localStore, key) || null
 }
 
-async function getDoc(id) {
-  const range = IDBKeyRange.bound(
-    [id],       // Our key format: ["docId", seqNr, "replicaId"]. In IndexedDB key order ...
-    [id, []]    // numbers are lower than arrays, so every seqNr is lower than [].
-  )
+async function getDoc(docId) {
   const db = await dbPromise
   const doc = {
     kind: 'ops',
-    ops: await db.getAll(opsStore, range)
+    ops: await db.getAll(opsStore, keyRange(docId))
   }
-  console.log('🔸 store.getDoc', id, doc)
+  console.log('🔸 store.getDoc', docId, doc)
   return doc
 }
 
@@ -72,10 +69,27 @@ async function putLastDocId(docId) {
   db.put(localStore, docId, 'last-doc-id')
 }
 
-async function deleteLastDocId() {
-  console.log('🔸 store.deleteLastDocId')
+async function deleteLocal(key) {
+  console.log('🔸 store.deleteLocal', key)
   const db = await dbPromise
-  db.delete(localStore, 'last-doc-id')
+  db.delete(localStore, key)
+}
+
+async function deleteDoc(docId) {
+  console.log('🔸 store.deleteDoc', docId)
+  const db = await dbPromise
+  const tx = db.transaction(opsStore, 'readwrite')
+  const keys = await tx.store.getAllKeys(keyRange(docId))
+  keys.forEach(key => {
+    tx.store.delete(key)
+  })
+}
+
+function keyRange(docId) {
+  return IDBKeyRange.bound(
+    [docId],       // Our key format: ["docId", seqNr, "replicaId"]. In IndexedDB key order ...
+    [docId, []]    // numbers are lower than arrays, so every seqNr is lower than [].
+  )
 }
 
 async function clear() {

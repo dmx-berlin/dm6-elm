@@ -5,7 +5,7 @@ import ws from './js/ws'
 import zip from './js/zip'
 import { openDB } from 'idb'
 
-// ID generator
+// ID Generator
 
 const ID_LENGTH = 12
 const POOL_SIZE = 20    // should correspond with src/Config.elm `idPoolSize`
@@ -37,21 +37,31 @@ image.init(app, dbPromise)
 zip.init(app)
 
 async function launchState() {
-  const docIdFromUrl = getDocId(location.hash)
-  const docIdFromDB = await store.getLocal('last-doc-id')
-
   let replicaId = sessionStorage.getItem('replica-id')
   if (!replicaId) {
     replicaId = 'r-' + randomId()
     sessionStorage.setItem('replica-id', replicaId)
   }
-  const docId = docIdFromUrl || docIdFromDB     // may be null
-  const docState = docId ? await store.getLocal(docId) : null
-  const doc = docState ? await store.getDoc(docId) : null
+  //
+  // docId from URL has precedence
+  const docIdFromUrl = getDocId(location.hash)              // may be undefined
+  const docIdFromDB = await store.getLocal('last-doc-id')   // may be null
+  const docId = docIdFromUrl || docIdFromDB                 // may be null
+  const docState = docId && await store.getLocal(docId)     // may be null
+  const doc = docState && await store.getDoc(docId)         // may be null
   const docList = await store.getDocList()
-
+  //
+  // can pass null to Elm, but not undefined
   return {
     replicaId, docId, docState, doc, docList
+  }
+}
+
+// returns docId (string) or undefined
+function getDocId(hash) {
+  const val = hash.substr(1)
+  if (val.startsWith('d-')) {
+    return val
   }
 }
 
@@ -70,16 +80,33 @@ app.ports.storeLastDocId.subscribe(docId => {
 
 // Documents
 
-app.ports.newDoc.subscribe(() => {
-  store.deleteLastDocId()   // forces "3️⃣ Empty doc" launch
-  location = '/'            // relaunches without any (docId) hash
-})
+app.ports.newDoc.subscribe(newDoc)
 
 app.ports.shareDoc.subscribe(docId => {
   const url = location.origin + '/#' + docId
   navigator.clipboard.writeText(url)
   showToast()
 })
+
+app.ports.deleteDoc.subscribe(async docId => {
+  store.deleteLocal(docId)
+  store.deleteDoc(docId)
+  const docList = await store.getDocList()
+  console.log('------->', docList)
+  if (docList.length) {
+    const altDocId = docList[0].id    // navigate to first best alternative document
+    console.log('--->', altDocId)
+    setHash(altDocId)
+  } else {
+    console.log('---> newDoc')
+    newDoc()
+  }
+})
+
+function newDoc() {
+  store.deleteLocal('last-doc-id')    // force next launch into "3️⃣ Empty doc"
+  location = '/'                      // relaunch without any (docId) hash
+}
 
 function showToast() {
   const toast = document.createElement('div')
@@ -152,20 +179,14 @@ window.addEventListener('hashchange', () => {
   app.ports.onHashChange.send(location.hash)
 })
 
-app.ports.setHash.subscribe(hash => {
-  location.hash = hash    // creates browser history entry
-})
+app.ports.setHash.subscribe(setHash)
 
 app.ports.reload.subscribe(() => {
   location.reload()
 })
 
-// returns docId (string) or undefined
-function getDocId(hash) {
-  const val = hash.substr(1)
-  if (val.startsWith('d-')) {
-    return val
-  }
+function setHash(hash) {
+  location.hash = hash    // creates browser history entry
 }
 
 // ID Generator

@@ -32,17 +32,17 @@ type Msg
   -- Global Tools
   = Home
   | Menu
-  | Set LineStyle
-  | Import
-  | Export
   -- Document Tools
   | SwitchDoc DocId
   | NewDoc
   | EnterEdit       -- \
   | OnInput String  -- | Edit document name
   | LeaveEdit       -- /
+  | Set LineStyle
   | Share
   | DeleteDoc
+  | Import
+  | Export
   -- Map Tools
   | CreateTopic
   | Undo

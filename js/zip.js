@@ -33,7 +33,7 @@ function initImportPicker() {
     location.reload()
   })
   document.body.appendChild(input)
-  app.ports.importJSON.subscribe(() => {
+  app.ports.importDoc.subscribe(() => {
     input.value = ''    // allow re-selecting same file
     input.click()
   })
@@ -79,7 +79,7 @@ function initDownloadLink() {
   anchor.download = 'dm6-elm-export.zip'
   anchor.style.display = 'none'
   document.body.appendChild(anchor)
-  app.ports.exportJSON.subscribe(async () => {
+  app.ports.exportDoc.subscribe(async () => {
     const zipBlob = await createZip()
     const url = URL.createObjectURL(zipBlob)
     anchor.href = url

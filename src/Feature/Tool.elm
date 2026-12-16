@@ -40,9 +40,11 @@ port newDoc : () -> Cmd msg
 
 port shareDoc : Id -> Cmd msg -- docId
 
-port importJSON : () -> Cmd msg
+port deleteDoc : Id -> Cmd msg -- docId
 
-port exportJSON : () -> Cmd msg
+port importDoc : () -> Cmd msg
+
+port exportDoc : () -> Cmd msg
 
 
 
@@ -316,16 +318,6 @@ update msg ({model} as env) =
       model
         |> openMenu
         |> Outcome.default
-    ToolDef.Set lineStyle ->
-      model
-        |> setLineStyle lineStyle
-        |> Outcome.withDir (Directives Store NoUndo) -- Settings are local state, not undoable
-    ToolDef.Import ->
-      model
-        |> Outcome.withCmd (importJSON ())
-    ToolDef.Export ->
-      model
-        |> Outcome.withCmd (exportJSON ())
     -- Document Tools
     ToolDef.SwitchDoc (DocId id as docId) ->
       model
@@ -344,12 +336,22 @@ update msg ({model} as env) =
       model
         |> setEdit False
         |> Outcome.default
+    ToolDef.Set lineStyle ->
+      model
+        |> setLineStyle lineStyle
+        |> Outcome.withDir (Directives Store NoUndo) -- Settings are local state, not undoable
     ToolDef.Share ->
       model
         |> Outcome.withCmd (shareDoc (fromDocId model.docId))
     ToolDef.DeleteDoc ->
       model
-        |> Outcome.default -- ### TODO
+        |> Outcome.withCmd (deleteDoc (fromDocId model.docId))
+    ToolDef.Import ->
+      model
+        |> Outcome.withCmd (importDoc ())
+    ToolDef.Export ->
+      model
+        |> Outcome.withCmd (exportDoc ())
     -- Map Tools
     ToolDef.CreateTopic ->
       env
