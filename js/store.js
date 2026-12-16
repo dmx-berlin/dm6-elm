@@ -1,6 +1,5 @@
 export default {
-  init, upgrade, getLocal, getDoc, getDocList, put, putLastDocId, deleteLocal, deleteDoc,
-  clear
+  init, upgrade, getLocal, getDoc, getDocList, put, putLastDocId, deleteLocal, deleteDoc
 }
 
 const localStore = 'local'
@@ -49,9 +48,12 @@ async function getDocList() {
 
 async function put(docId, docState, doc) {
   console.log('🔸 store.put', doc, docState)
+  if (doc.kind !== 'ops') {
+    throw '❌ store.put: invalid doc'
+  }
   const db = await dbPromise
   //
-  // store local state
+  // store doc state
   db.put(localStore, docState, docId)
   //
   // store doc
@@ -90,11 +92,4 @@ function keyRange(docId) {
     [docId],       // Our key format: ["docId", seqNr, "replicaId"]. In IndexedDB key order ...
     [docId, []]    // numbers are lower than arrays, so every seqNr is lower than [].
   )
-}
-
-async function clear() {
-  const db = await dbPromise
-  db.clear(localStore)
-  db.clear(opsStore)
-  db.clear('images')    // TODO: modularization
 }

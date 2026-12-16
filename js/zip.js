@@ -1,5 +1,5 @@
 import { zip, unzip, strToU8, strFromU8 } from 'fflate'
-import { u8 } from './util'
+import { u8, setHash } from './util'
 import store from './store'
 import image from './image'
 
@@ -7,17 +7,14 @@ export default {
   init
 }
 
-let app
-
-function init(_app) {
-  app = _app
-  initImportPicker()
-  initDownloadLink()
+function init(app) {
+  setupImportPort(app)
+  setupExportPort(app)
 }
 
-// Import zip
+// Import Document (from zip file)
 
-function initImportPicker() {
+function setupImportPort(app) {
   const input = document.createElement('input')
   input.type = 'file'
   input.accept = '.zip'
@@ -25,12 +22,13 @@ function initImportPicker() {
   input.addEventListener('change', async () => {
     const zipData = await u8(input.files[0])
     const content = await readZipFile(zipData)
-    store.clear()
-    await store.put(content.local, content.doc)
+    const meta = content.meta
+    const docId = meta.docId
+    await store.put(docId, meta.docState, content.doc)
     await Promise.all(
       content.images.map(({id, blob}) => image.storeImage(id, blob))  // TODO: create single tx?
     )
-    location.reload()
+    setHash(docId)
   })
   document.body.appendChild(input)
   app.ports.importDoc.subscribe(() => {
@@ -40,7 +38,7 @@ function initImportPicker() {
 }
 
 // Reads a zip file and returns a representation of its contents, that is a promise for an
-// object {local, doc, images: [{id, blob}]}
+// object {meta, doc, images: [{id, blob}]}
 function readZipFile(zipData) {
   return new Promise((resolve, reject) => {
     unzip(zipData, (err, entries) => {
@@ -50,8 +48,8 @@ function readZipFile(zipData) {
       }
       const content = {images: []}
       Object.entries(entries).forEach(([path, data]) => {
-        if (path === 'local.json') {
-          content.local = JSON.parse(strFromU8(data))
+        if (path === 'meta.json') {
+          content.meta = JSON.parse(strFromU8(data))
         } else if (path === 'doc.json') {
           content.doc = JSON.parse(strFromU8(data))
         } else {
@@ -63,24 +61,24 @@ function readZipFile(zipData) {
           }
         }
       })
-      if (content.local && content.doc) {
+      if (content.meta && content.doc) {
         resolve(content)
       } else {
-        reject('Wrong ZIP: local.json or doc.json missing -> import aborted')
+        reject('❌ Wrong ZIP: meta.json or doc.json missing -> import aborted')
       }
     })
   })
 }
 
-// Export zip
+// Export Document (to zip file)
 
-function initDownloadLink() {
+function setupExportPort(app) {
   const anchor = document.createElement('a')
   anchor.download = 'dm6-elm-export.zip'
   anchor.style.display = 'none'
   document.body.appendChild(anchor)
-  app.ports.exportDoc.subscribe(async () => {
-    const zipBlob = await createZip()
+  app.ports.exportDoc.subscribe(async docId => {
+    const zipBlob = await createZip(docId)
     const url = URL.createObjectURL(zipBlob)
     anchor.href = url
     anchor.click()
@@ -88,11 +86,15 @@ function initDownloadLink() {
   })
 }
 
-async function createZip() {
-  const localStr = JSON.stringify(await store.getLocal())
-  const docStr = JSON.stringify(await store.getDoc())
+async function createZip(docId) {
+  const meta = {
+    docId,
+    docState: await store.getLocal(docId)
+  }
+  const metaStr = JSON.stringify(meta)
+  const docStr = JSON.stringify(await store.getDoc(docId))
   const content = {
-    'local.json': [strToU8(localStr), {level: 6}],      // only compress the json
+    'meta.json': [strToU8(metaStr), {level: 6}],        // only compress the json
     'doc.json': [strToU8(docStr), {level: 6}],          // only compress the json
     'images': await imagesToZip()
   }

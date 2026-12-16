@@ -1,6 +1,7 @@
 import { Elm } from './src/Main.elm'
 import image from './js/image'
 import store from './js/store'
+import { setHash } from './js/util'
 import ws from './js/ws'
 import zip from './js/zip'
 import { openDB } from 'idb'
@@ -68,9 +69,6 @@ function getDocId(hash) {
 // Storage
 
 app.ports.store.subscribe(([docId, docState, doc]) => {
-  if (doc.kind !== 'ops') {
-    throw '❌ store: invalid doc'
-  }
   store.put(docId, docState, doc)
 })
 
@@ -184,10 +182,6 @@ app.ports.setHash.subscribe(setHash)
 app.ports.reload.subscribe(() => {
   location.reload()
 })
-
-function setHash(hash) {
-  location.hash = hash    // creates browser history entry
-}
 
 // ID Generator
 

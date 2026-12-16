@@ -44,7 +44,7 @@ port deleteDoc : Id -> Cmd msg -- docId
 
 port importDoc : () -> Cmd msg
 
-port exportDoc : () -> Cmd msg
+port exportDoc : Id -> Cmd msg -- docId
 
 
 
@@ -351,7 +351,7 @@ update msg ({model} as env) =
         |> Outcome.withCmd (importDoc ())
     ToolDef.Export ->
       model
-        |> Outcome.withCmd (exportDoc ())
+        |> Outcome.withCmd (exportDoc (fromDocId model.docId))
     -- Map Tools
     ToolDef.CreateTopic ->
       env
