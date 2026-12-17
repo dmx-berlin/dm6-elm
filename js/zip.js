@@ -89,7 +89,7 @@ function setupExportPort(app) {
 async function createZip(docId) {
   const meta = {
     docId,
-    docState: await store.getLocal(docId)
+    docState: await store.getMeta(docId)
   }
   const metaStr = JSON.stringify(meta)
   const docStr = JSON.stringify(await store.getDoc(docId))

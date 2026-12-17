@@ -52,7 +52,7 @@ async function blobFromFile(file) {
 const imagesStore = 'images'
 
 function upgrade(db) {
-  console.log('🔸 image.createObjectStore', imagesStore)
+  console.log('🔸 image.createObjectStore "%s"', imagesStore)
   db.createObjectStore(imagesStore)
 }
 

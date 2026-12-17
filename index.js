@@ -46,9 +46,9 @@ async function launchState() {
   //
   // docId from URL has precedence
   const docIdFromUrl = getDocId(location.hash)              // may be undefined
-  const docIdFromDB = await store.getLocal('last-doc-id')   // may be null
+  const docIdFromDB = await store.getMeta('last-doc-id')   // may be null
   const docId = docIdFromUrl || docIdFromDB                 // may be null
-  const docState = docId && await store.getLocal(docId)     // may be null
+  const docState = docId && await store.getMeta(docId)     // may be null
   const doc = docState && await store.getDoc(docId)         // may be null
   const docList = await store.getDocList()
   //
@@ -87,7 +87,7 @@ app.ports.shareDoc.subscribe(docId => {
 })
 
 app.ports.deleteDoc.subscribe(async docId => {
-  store.deleteLocal(docId)
+  store.deleteMeta(docId)
   store.deleteDoc(docId)
   const docList = await store.getDocList()
   console.log('------->', docList)
@@ -102,7 +102,7 @@ app.ports.deleteDoc.subscribe(async docId => {
 })
 
 function newDoc() {
-  store.deleteLocal('last-doc-id')    // force next launch into "3️⃣ Empty doc"
+  store.deleteMeta('last-doc-id')     // force next launch into "3️⃣ Empty doc"
   location = '/'                      // relaunch without any (docId) hash
 }
 

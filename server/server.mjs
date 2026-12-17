@@ -12,12 +12,12 @@ globalThis.location = {origin: 'dmx.berlin'}  // IndexedDB relies on `location` 
 setGlobalVars()                               // defines global `indexedDB` variable, for `idb`
 
 const dbName = 'dm6-elm'
-const opsStore = 'ops'
+const docsStore = 'docs'
 
 const dbPromise = openDB(dbName, 1, {
   upgrade(db) {
-    console.log('🔸 Creating object store "%s"', opsStore)
-    db.createObjectStore(opsStore)
+    console.log('🔸 Creating object store "%s"', docsStore)
+    db.createObjectStore(docsStore)
   }
 })
 
@@ -98,7 +98,7 @@ async function getDoc(docId) {
   const db = await dbPromise
   const doc = {
     kind: 'doc',    // for document bootstrapping a dedicated payload kind is needed
-    ops: await db.getAll(opsStore, range)
+    ops: await db.getAll(docsStore, range)
   }
   console.log('🔸 Fetching document %s (%d ops)', docId, doc.ops.length)
   return doc
@@ -107,7 +107,7 @@ async function getDoc(docId) {
 async function store(docId, ops) {
   console.log('🔸 Storing %d ops', ops.length)
   const db = await dbPromise
-  const tx = db.transaction(opsStore, 'readwrite')
+  const tx = db.transaction(docsStore, 'readwrite')
   // use `put` (instead `add`) for idempotent persistence
   ops.forEach(op => tx.store.put(op, [docId, op.id[0], op.id[1]]))
   return tx.done

@@ -11,7 +11,7 @@ import Json.Encode as E
 type alias Model =
   { menu : Bool -- transient
   , edit : Bool -- transient
-  , lineStyle : LineStyle -- persistent (`local` store)
+  , lineStyle : LineStyle -- persistent (`meta` store)
   }
 
 

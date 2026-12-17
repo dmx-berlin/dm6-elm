@@ -1,9 +1,9 @@
 export default {
-  init, upgrade, getLocal, getDoc, getDocList, put, putLastDocId, deleteLocal, deleteDoc
+  init, upgrade, getMeta, getDoc, getDocList, put, putLastDocId, deleteMeta, deleteDoc
 }
 
-const localStore = 'local'
-const opsStore = 'ops'
+const metaStore = 'meta'
+const docsStore = 'docs'
 
 let dbPromise
 
@@ -12,22 +12,22 @@ function init(_dbPromise) {
 }
 
 function upgrade(db) {
-  console.log('🔸 store.createObjectStore', localStore, opsStore)
-  db.createObjectStore(localStore)
-  db.createObjectStore(opsStore)
+  console.log('🔸 store.createObjectStore "%s", "%s"', metaStore, docsStore)
+  db.createObjectStore(metaStore)
+  db.createObjectStore(docsStore)
 }
 
-// returns value from `local` store or null
-async function getLocal(key) {
+// returns value from `meta` store or null
+async function getMeta(key) {
   const db = await dbPromise
-  return await db.get(localStore, key) || null
+  return await db.get(metaStore, key) || null
 }
 
 async function getDoc(docId) {
   const db = await dbPromise
   const doc = {
     kind: 'ops',
-    ops: await db.getAll(opsStore, keyRange(docId))
+    ops: await db.getAll(docsStore, keyRange(docId))
   }
   console.log('🔸 store.getDoc', docId, doc)
   return doc
@@ -35,7 +35,7 @@ async function getDoc(docId) {
 
 async function getDocList() {
   const db = await dbPromise
-  const tx = db.transaction(localStore)
+  const tx = db.transaction(metaStore)
   const range = IDBKeyRange.bound('d-', 'd-|')
   const docIds = await tx.store.getAllKeys(range)
   return Promise.all(docIds.map(
@@ -54,10 +54,10 @@ async function put(docId, docState, doc) {
   const db = await dbPromise
   //
   // store doc state
-  db.put(localStore, docState, docId)
+  db.put(metaStore, docState, docId)
   //
   // store doc
-  const tx = db.transaction(opsStore, 'readwrite')
+  const tx = db.transaction(docsStore, 'readwrite')
   doc.ops.forEach(op => {
     const key = [docId, op.id[0], op.id[1]]
     tx.store.put(op, key)     // use `put` (instead `add`) for idempotent persistence
@@ -68,19 +68,19 @@ async function put(docId, docState, doc) {
 async function putLastDocId(docId) {
   console.log('🔸 store.putLastDocId', docId)
   const db = await dbPromise
-  db.put(localStore, docId, 'last-doc-id')
+  db.put(metaStore, docId, 'last-doc-id')
 }
 
-async function deleteLocal(key) {
-  console.log('🔸 store.deleteLocal', key)
+async function deleteMeta(key) {
+  console.log('🔸 store.deleteMeta', key)
   const db = await dbPromise
-  db.delete(localStore, key)
+  db.delete(metaStore, key)
 }
 
 async function deleteDoc(docId) {
   console.log('🔸 store.deleteDoc', docId)
   const db = await dbPromise
-  const tx = db.transaction(opsStore, 'readwrite')
+  const tx = db.transaction(docsStore, 'readwrite')
   const keys = await tx.store.getAllKeys(keyRange(docId))
   keys.forEach(key => {
     tx.store.delete(key)
