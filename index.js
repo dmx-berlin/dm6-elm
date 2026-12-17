@@ -25,19 +25,20 @@ const dbPromise = openDB(dbName, 1, {
 // Init Elm app
 
 store.init(dbPromise)
+const launchState = await getLaunchState()
 
 const app = Elm.Main.init({
   flags: [
-    await launchState(),
+    launchState,
     location.hash,
     idGenerator()
   ]
 })
 
-image.init(app, dbPromise)
+image.init(app, dbPromise, launchState.docId)
 zip.init(app)
 
-async function launchState() {
+async function getLaunchState() {
   let replicaId = sessionStorage.getItem('replica-id')
   if (!replicaId) {
     replicaId = 'r-' + randomId()
@@ -46,9 +47,9 @@ async function launchState() {
   //
   // docId from URL has precedence
   const docIdFromUrl = getDocId(location.hash)              // may be undefined
-  const docIdFromDB = await store.getMeta('last-doc-id')   // may be null
+  const docIdFromDB = await store.getMeta('last-doc-id')    // may be null
   const docId = docIdFromUrl || docIdFromDB                 // may be null
-  const docState = docId && await store.getMeta(docId)     // may be null
+  const docState = docId && await store.getMeta(docId)      // may be null
   const doc = docState && await store.getDoc(docId)         // may be null
   const docList = await store.getDocList()
   //

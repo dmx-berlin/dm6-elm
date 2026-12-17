@@ -26,7 +26,9 @@ function setupImportPort(app) {
     const docId = meta.docId
     await store.put(docId, meta.docState, content.doc)
     await Promise.all(
-      content.images.map(({id, blob}) => image.storeImage(id, blob))  // TODO: create single tx?
+      content.images.map(
+        ({id, blob}) => image.storeImage(docId, id, blob)   // TODO: create single tx?
+      )
     )
     setHash(docId)
   })
@@ -96,7 +98,7 @@ async function createZip(docId) {
   const content = {
     'meta.json': [strToU8(metaStr), {level: 6}],        // only compress the json
     'doc.json': [strToU8(docStr), {level: 6}],          // only compress the json
-    'images': await imagesToZip()
+    'images': await imagesToZip(docId)
   }
   const zipData = await new Promise((resolve, reject) => {
     zip(content, {level: 0}, (err, data) => {           // don't compress the images
@@ -107,25 +109,25 @@ async function createZip(docId) {
   return new Blob([zipData], {type: 'application/zip'})
 }
 
-// Loads all images from Indexed DB and transforms them into {filename: imageU8} object,
+// Loads all images of a doc and transforms them into {filename: imageU8} object,
 // ready for being zipped. Returns a promise for that object.
-async function imagesToZip() {
-  const ids = await image.loadAllImageIds()
+async function imagesToZip(docId) {
+  const keys = await image.getAllImageKeys(docId)
   const files = await Promise.all(
-    ids.map(imageToZipEntry)
+    keys.map(imageToZipEntry)
   )
   const images = files.reduce(
-    (acc, file) => {
-      acc[file[0]] = file[1]
+    (acc, [filename, imageU8]) => {
+      acc[filename] = imageU8
       return acc
     }, {}
   )
   return images
 }
 
-async function imageToZipEntry(id) {
-  const blob = await image.loadImage(id)
-  const filename = id + '.' + mimeToExt(blob.type)
+async function imageToZipEntry([docId, imageId]) {
+  const blob = await image.fetchImage(docId, imageId)
+  const filename = imageId + '.' + mimeToExt(blob.type)
   console.log('🔸 zip.imageToZipEntry', blob.type, '->', filename)
   return [filename, await u8(blob)]
 }

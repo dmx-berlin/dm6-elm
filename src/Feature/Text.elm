@@ -30,7 +30,7 @@ import Markdown.Renderer as Renderer
 -- PORTS
 
 
-port imageFilePicker : E.Value -> Cmd msg -- value is {topicId, imageId} (TopicImage)
+port openImagePicker : E.Value -> Cmd msg -- value is {topicId, imageId} (TopicImage)
 
 port onImageFilePicked : (E.Value -> msg) -> Sub msg -- value is {topicId, imageId} (TopicImage)
 
@@ -302,9 +302,10 @@ openImageFilePicker (TopicId topicId) model =
     (id, model_) = Id.new model
   in
   ( model_
-  , imageFilePicker
+  , openImagePicker
       ( E.object
-          [ ("topicId", E.string topicId)
+          [ ("docId", E.string (fromDocId model_.docId))
+          , ("topicId", E.string topicId)
           , ("imageId", E.string id)
           ]
       )

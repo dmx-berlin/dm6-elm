@@ -1,6 +1,6 @@
-export default {
-  init, upgrade, getMeta, getDoc, getDocList, put, putLastDocId, deleteMeta, deleteDoc
-}
+export default { init, upgrade, getMeta, getDoc, getDocList, put, putLastDocId, deleteMeta,
+  deleteDoc }
+export { docKeyRange }
 
 const metaStore = 'meta'
 const docsStore = 'docs'
@@ -27,7 +27,7 @@ async function getDoc(docId) {
   const db = await dbPromise
   const doc = {
     kind: 'ops',
-    ops: await db.getAll(docsStore, keyRange(docId))
+    ops: await db.getAll(docsStore, docKeyRange(docId))
   }
   console.log('🔸 store.getDoc', docId, doc)
   return doc
@@ -81,13 +81,13 @@ async function deleteDoc(docId) {
   console.log('🔸 store.deleteDoc', docId)
   const db = await dbPromise
   const tx = db.transaction(docsStore, 'readwrite')
-  const keys = await tx.store.getAllKeys(keyRange(docId))
+  const keys = await tx.store.getAllKeys(docKeyRange(docId))
   keys.forEach(key => {
     tx.store.delete(key)
   })
 }
 
-function keyRange(docId) {
+function docKeyRange(docId) {
   return IDBKeyRange.bound(
     [docId],       // Our key format: ["docId", seqNr, "replicaId"]. In IndexedDB key order ...
     [docId, []]    // numbers are lower than arrays, so every seqNr is lower than [].
