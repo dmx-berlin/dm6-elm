@@ -1,8 +1,9 @@
+import ws from './ws'
 import { docKeyRange } from './store'
 import { u8 } from './util'
 
 export default {
-  init, upgrade, getAllImageKeys, fetchImage, storeImage
+  init, upgrade, getAllImageKeys, fetchImage, storeImage, resolveImage
 }
 
 let dbPromise
@@ -33,8 +34,9 @@ function setupImagePickerPort(app) {
     const topicId = input.dataset.topicId
     const imageId = input.dataset.imageId
     app.ports.onImageFilePicked.send({topicId, imageId})
-    resolveImage(imageId, blob, app)
     storeImage(docId, imageId, blob)    // don't need to wait for completion
+    resolveImage(imageId, blob, app)
+    ws.send({kind: 'img', imageId}, blob)   // ### FIXME: add blob type to JSON metadata
   })
   document.body.appendChild(input)
   // ctx is a {docId, topicId, imageId} object

@@ -13,11 +13,13 @@ setGlobalVars()                               // defines global `indexedDB` vari
 
 const dbName = 'dm6-elm'
 const docsStore = 'docs'
+const imagesStore = 'images'
 
 const dbPromise = openDB(dbName, 1, {
   upgrade(db) {
-    console.log('🔸 Creating object store "%s"', docsStore)
+    console.log('🔸 Creating object stores "%s", "%s"', docsStore, imagesStore)
     db.createObjectStore(docsStore)
+    db.createObjectStore(imagesStore)
   }
 })
 
@@ -37,17 +39,31 @@ wss.on('connection', async (socket, request) => {
 
   // Note: register message handler *before* initial full document push (see below).
   // Otherwise the server might miss the full document as pushed by *client*.
-  socket.on('message', data => {
-    const env = JSON.parse(data)      // "envelope"
-    if (env.kind === 'ops') {
-      console.log('🔸 Incoming <- %d ops (%s)', env.ops.length, docId)
-      store(docId, env.ops)
-      broadcastExcept(socket, docId, data)
-    } else if (env.kind === 'ping') {
-      console.log('🔸 Incoming <- %o (%s)', env, docId)
-      // no-op
+  socket.on('message', (data, isBinary) => {
+    if (isBinary) {
+      const jsonLength = data.readUInt16LE()
+      const jsonStr = data.subarray(2, 2 + jsonLength).toString()
+      const fileBuffer = data.subarray(2 + jsonLength)
+      const env = JSON.parse(jsonStr)
+      if (env.kind === 'img') {
+        console.log('🔸 Incoming <- image %s (%s)', env.imageId, docId)
+        storeImage(docId, env.imageId, fileBuffer)
+        broadcastExcept(socket, docId, data, isBinary)
+      } else {
+        throw `❌ Invalid incoming binary data (kind="${env.kind}")`
+      }
     } else {
-      throw `❌ Invalid incoming message (kind="${env.kind}")`
+      const env = JSON.parse(data)      // "envelope"
+      if (env.kind === 'ops') {
+        console.log('🔸 Incoming <- %d ops (%s)', env.ops.length, docId)
+        store(docId, env.ops)
+        broadcastExcept(socket, docId, data, isBinary)
+      } else if (env.kind === 'ping') {
+        console.log('🔸 Incoming <- %o (%s)', env, docId)
+        // no-op
+      } else {
+        throw `❌ Invalid incoming message (kind="${env.kind}")`
+      }
     }
   })
 
@@ -64,16 +80,16 @@ server.listen(PORT, HOST, () => {
   console.log(`dm6-elm relay server listening on ws://${HOST}:${PORT}`)
 })
 
-function broadcastExcept(sender, docId, payload) {
+function broadcastExcept(sender, docId, payload, isBinary) {
   let p = 0
   for (const socket of wss.clients) {
     if (socket !== sender && getDocId(socket) === docId && socket.readyState === socket.OPEN) {
-      // Force a TEXT frame. The `ws` library picks the frame type from the
-      // value: a Buffer (what the `message` event gives us) would go out as a
-      // BINARY frame, which the browser then delivers as a Blob — and our
-      // JSON-only protocol chokes on `JSON.parse("[object Blob]")`. Sending a
-      // string makes it a text frame, delivered to the browser as a string.
-      socket.send(payload, {binary: false})
+      // Force a TEXT frame. The `ws` library picks the frame type from the value: a Buffer
+      // (what the `message` event gives us) would go out as a BINARY frame, which the browser
+      // then delivers as a Blob — and our JSON-only protocol chokes on
+      // `JSON.parse("[object Blob]")`. Sending a string makes it a text frame, delivered to the
+      // browser as a string. ### FIXDOC
+      socket.send(payload, {binary: isBinary})
       p++
     }
   }
@@ -108,7 +124,13 @@ async function store(docId, ops) {
   console.log('🔸 Storing %d ops', ops.length)
   const db = await dbPromise
   const tx = db.transaction(docsStore, 'readwrite')
-  // use `put` (instead `add`) for idempotent persistence
+  // using `put` (instead `add`) for idempotent persistence
   ops.forEach(op => tx.store.put(op, [docId, op.id[0], op.id[1]]))
   return tx.done
+}
+
+async function storeImage(docId, imageId, blob) {
+  console.log('🔸 Storing image')
+  const db = await dbPromise
+  db.put(imagesStore, blob, [docId, imageId])
 }

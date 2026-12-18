@@ -128,16 +128,24 @@ function showToast() {
 
 // WebSocket
 
-app.ports.initWebsocket.subscribe(docId => {
-  ws.init(docId, messageHandler)
+let docId     // TODO: revise?
+
+app.ports.initWebsocket.subscribe(_docId => {
+  docId = _docId
+  ws.init(_docId, messageHandler)
 })
 
-function messageHandler(env) {
+// blob: only passed for messages with a binary part
+function messageHandler(env, blob) {
   if (env.kind === 'ops') {
     app.ports.incoming.send(env)
   } else if (env.kind === 'doc') {
     env.kind = 'ops'
     app.ports.incomingDoc.send(env)
+  } else if (env.kind === 'img') {
+    const imageId = env.imageId
+    image.storeImage(docId, imageId, blob)
+    image.resolveImage(imageId, blob, app)
   } else {
     throw `❌ Invalid incoming message (kind="${env.kind}")`
   }

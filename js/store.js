@@ -60,7 +60,7 @@ async function put(docId, docState, doc) {
   const tx = db.transaction(docsStore, 'readwrite')
   doc.ops.forEach(op => {
     const key = [docId, op.id[0], op.id[1]]
-    tx.store.put(op, key)     // use `put` (instead `add`) for idempotent persistence
+    tx.store.put(op, key)     // using `put` (instead `add`) for idempotent persistence
   })
   return tx.done
 }
