@@ -29,20 +29,22 @@ function init(_docId, _messageHandler) {
 
 /**
  * Sends a message to the server.
+ * If only `message` is given a *text* frame is sent. If `blob` is given as well a *binary*
+ * frame is sent, consisting of both the message and the blob.
  *
- * @param   message   the message to be sent (arbitrary type). Will be serialized as JSON.
+ * @param   message   will be serialized as JSON.
  * @param   blob      optional, will be sent together with message as one binary frame.
  */
 async function send(message, blob) {
   await ready
   DEV && console.log('🔸 ws.send', message)
+  const jsonStr = JSON.stringify(message)
   let env
   if (blob) {
-    const jsonStr = JSON.stringify(message)
     const header = Uint16Array.of(jsonStr.length)
     env = new Blob([header, jsonStr, blob])
   } else {
-    env = JSON.stringify(message)
+    env = jsonStr
   }
   ws.send(env)
 }
@@ -66,26 +68,35 @@ function connect() {
     DEV && console.log('🔸 ws.onopen')
     resolve()
     startHeartbeat()
-    // synchronization: send full document initially
+    // initial synchronization: send full document ### TODO: send images
     const doc = await store.getDoc(docId)
     send(doc)
   }
+  // Note: for text/binary messages the browser's WebSocket passes String/Blob respectively.
+  // A binary message as sent by DM6 Elm relay server has 3 parts: 1) a 16-bit field: length
+  // of metadata, 2) JSON metadata, 3) binary payload e.g. image data.
   ws.onmessage = async e => {
+    let jsonStr
+    let binary
     if (e.data instanceof Blob) {
       const buffer = await e.data.arrayBuffer()
-      const view = new DataView(buffer)
-      const jsonLength = view.getUint16(0, true)  // true=little-endian, platform default
+      // Note: we interpret the 16-bit "length" field in little-endian order.
+      // The original message might be created at two spots:
+      // - Client-side, see send() above (as called by image.js when the user picks an image).
+      // - Server-side, see pushAllImages() (as part of initial document push).
+      // Both spots use Uint16Array directly, not `DataView`, so byte order is platform
+      // dependent. As all relevant platforms use little-endian, we set the `littleEndian` flag
+      // explicitly (default is false, the Network byte order).
+      const jsonLength = new DataView(buffer).getUint16(0, true)    // true=little-endian
       const jsonBuffer = new Uint8Array(buffer, 2, jsonLength)
-      const jsonStr = new TextDecoder().decode(jsonBuffer)
-      const env = JSON.parse(jsonStr)
-      const blob = new Blob([new Uint8Array(buffer, 2 + jsonLength)]) // ### TODO: set blob type
-      DEV && console.log('🔸 ws.onmessage', env, blob)
-      messageHandler(env, blob)
+      jsonStr = new TextDecoder().decode(jsonBuffer)
+      binary = new Uint8Array(buffer, 2 + jsonLength)
     } else {
-      const env = JSON.parse(e.data)
-      DEV && console.log('🔸 ws.onmessage', env)
-      messageHandler(env)
+      jsonStr = e.data
     }
+    const env = JSON.parse(jsonStr)
+    DEV && console.log('🔸 ws.onmessage', env)
+    messageHandler(env, binary)
   }
   ws.onclose = e => {
     DEV && console.log('🔸 ws.onclose, reason:', e.reason)

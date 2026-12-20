@@ -135,8 +135,8 @@ app.ports.initWebsocket.subscribe(_docId => {
   ws.init(_docId, messageHandler)
 })
 
-// blob: only passed for messages with a binary part
-function messageHandler(env, blob) {
+// `binary`: only passed for messages with a binary part, `Uint8Array`
+function messageHandler(env, binary) {
   if (env.kind === 'ops') {
     app.ports.incoming.send(env)
   } else if (env.kind === 'doc') {
@@ -144,6 +144,7 @@ function messageHandler(env, blob) {
     app.ports.incomingDoc.send(env)
   } else if (env.kind === 'img') {
     const imageId = env.imageId
+    const blob = new Blob([binary], {type: env.type})
     image.storeImage(docId, imageId, blob)
     image.resolveImage(imageId, blob, app)
   } else {

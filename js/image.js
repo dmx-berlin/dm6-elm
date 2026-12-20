@@ -36,7 +36,7 @@ function setupImagePickerPort(app) {
     app.ports.onImageFilePicked.send({topicId, imageId})
     storeImage(docId, imageId, blob)    // don't need to wait for completion
     resolveImage(imageId, blob, app)
-    ws.send({kind: 'img', imageId}, blob)   // ### FIXME: add blob type to JSON metadata
+    ws.send({kind: 'img', imageId, type: blob.type}, blob)
   })
   document.body.appendChild(input)
   // ctx is a {docId, topicId, imageId} object

@@ -42,15 +42,18 @@ wss.on('connection', async (socket, request) => {
   socket.on('message', (data, isBinary) => {
     // Note: "data" as passed by `ws` library is always a Node.js Buffer
     let jsonStr
-    let blob      // only initialized for binary messages
+    let binary    // only initialized for binary messages, a `Buffer`
     if (isBinary) {
       const jsonLength = data.readUInt16LE()
       jsonStr = data.subarray(2, 2 + jsonLength)
-      blob = data.subarray(2 + jsonLength)    // ### FIXME: create real Blob and set type
+      binary = data.subarray(2 + jsonLength)
     } else {
       jsonStr = data
     }
-    if (handle(docId, jsonStr, blob)) {
+    // Note: if JSON.parse argument is not a String JS applies toString(). Node.js's Buffer
+    // implements toString() and interprets the bytes as UTF-8 encoded string.
+    const env = JSON.parse(jsonStr)      // "envelope"
+    if (handle(docId, env, binary)) {
       broadcastExcept(socket, data, isBinary)
     }
   })
@@ -67,17 +70,16 @@ server.listen(PORT, HOST, () => {
   console.log(`dm6-elm relay server listening on ws://${HOST}:${PORT}`)
 })
 
-function handle(docId, jsonStr, blob) {
-  // Note: if JSON.parse argument is not a String JS applies toString(). Node.js's Buffer
-  // implements toString() and interprets the bytes as UTF-8 encoded string.
-  const env = JSON.parse(jsonStr)      // "envelope"
+// env: the message envelope, a {kind, ...} Object.
+// binary: optional, a Buffer
+function handle(docId, env, binary) {
   if (env.kind === 'ops') {
     console.log('🔸 Incoming <- %d ops (%s)', env.ops.length, docId)
     store(docId, env.ops)
     return true
   } else if (env.kind === 'img') {
-    console.log('🔸 Incoming <- image %s (%s)', env.imageId, docId)
-    storeImage(docId, env.imageId, blob)
+    console.log('🔸 Incoming <- image %s %s (%s)', env.imageId, env.type, docId)
+    storeImage(docId, env.imageId, env.type, binary)
     return true
   } else if (env.kind === 'ping') {
     console.log('🔸 Incoming <- %o (%s)', env, docId)
@@ -92,11 +94,12 @@ function broadcastExcept(sender, data, isBinary) {
   let p = 0
   for (const socket of wss.clients) {
     if (socket !== sender && getDocId(socket) === docId && socket.readyState === socket.OPEN) {
-      // Force a TEXT frame. The `ws` library picks the frame type from the value: a Buffer
-      // (what the `message` event gives us) would go out as a BINARY frame, which the browser
-      // then delivers as a Blob — and our JSON-only protocol chokes on
-      // `JSON.parse("[object Blob]")`. Sending a string makes it a text frame, delivered to the
-      // browser as a string. ### FIXDOC
+      // The `ws` library picks the frame type from the value: a Buffer (what the `message`
+      // event gives us) would go out as a BINARY frame, which the browser then delivers as
+      // a Blob — and our JSON-only protocol chokes on `JSON.parse("[object Blob]")`.
+      // Sending a string on the other hand makes it a text frame, delivered to the browser
+      // as a String. Anyways, our broadcast passes the received data as is (always a Buffer),
+      // so we explicitly restore the received `isBinary` flag as well.
       socket.send(data, {binary: isBinary})
       p++
     }
@@ -106,9 +109,12 @@ function broadcastExcept(sender, data, isBinary) {
 
 async function initialPush(socket) {
   const docId = getDocId(socket)
-  const doc = await getDoc(docId)
+  const doc = {
+    kind: 'doc',    // for the full document a dedicated payload kind is needed ### explain
+    ops: await getDoc(docId)
+  }
   console.log('🔸 Pushing full document %s (%d ops)', docId, doc.ops.length)
-  socket.send(JSON.stringify(doc))    // payload is String (not Buffer), force TEXT not required
+  socket.send(JSON.stringify(doc))    // payload is String, will send TEXT frame
   //
   pushAllImages(socket)
 }
@@ -118,12 +124,12 @@ async function pushAllImages(socket) {
   const keys = await getAllImageKeys(docId)
   console.log('🔸 Pushing %d images', keys.length)
   keys.forEach(async ([docId, imageId]) => {
-    const imgBlob = await fetchImage(docId, imageId)
-    const env = {kind: 'img', imageId}
+    const blob = await getImage(docId, imageId)
+    const env = {kind: 'img', imageId, type: blob.type}
     const jsonStr = JSON.stringify(env)
     const header = Uint16Array.of(jsonStr.length)
-    const blob = new Blob([header, jsonStr, imgBlob])
-    socket.send(blob)   // ### FIXME: add blob type to JSON metadata
+    console.log('    %s %s', imageId, env.type)
+    socket.send(new Blob([header, jsonStr, blob]))
   })
 }
 
@@ -138,14 +144,23 @@ function getDocId(socket) {
 /* DB */
 
 async function getDoc(docId) {
-  const range = docKeyRange(docId)
   const db = await dbPromise
-  const doc = {
-    kind: 'doc',    // for document bootstrapping a dedicated payload kind is needed
-    ops: await db.getAll(docsStore, range)
-  }
-  console.log('🔸 Fetching document %s (%d ops)', docId, doc.ops.length)
-  return doc
+  const ops = await db.getAll(docsStore, docKeyRange(docId))
+  console.log('🔸 Fetching document %s (%d ops)', docId, ops.length)
+  return ops
+}
+
+// Returns a promise for an image blob
+async function getImage(docId, imageId) {
+  const db = await dbPromise
+  const {type, data} = await db.get(imagesStore, [docId, imageId])
+  return new Blob([data], {type})
+}
+
+// Returns a promise for an array of [docId, imageId] arrays
+async function getAllImageKeys(docId) {
+  const db = await dbPromise
+  return db.getAllKeys(imagesStore, docKeyRange(docId))
 }
 
 async function store(docId, ops) {
@@ -153,27 +168,18 @@ async function store(docId, ops) {
   const db = await dbPromise
   const tx = db.transaction(docsStore, 'readwrite')
   // using `put` (instead `add`) for idempotent persistence
-  ops.forEach(op => tx.store.put(op, [docId, op.id[0], op.id[1]]))
+  ops.forEach(op => {
+    tx.store.put(op, [docId, op.id[0], op.id[1]])
+  })
   return tx.done
 }
 
-// Returns a promise for an image blob
-async function fetchImage(docId, imageId) {
+// type: the image's MIME type (String)
+async function storeImage(docId, imageId, type, data) {
+  console.log('🔸 Storing image %s %s', imageId, type)
   const db = await dbPromise
-  return db.get(imagesStore, [docId, imageId])
-}
-
-// Returns an array of [docId, imageId] arrays
-async function getAllImageKeys(docId) {
-  const range = docKeyRange(docId)
-  const db = await dbPromise
-  return db.getAllKeys(imagesStore, range)
-}
-
-async function storeImage(docId, imageId, blob) {
-  console.log('🔸 Storing image')
-  const db = await dbPromise
-  db.put(imagesStore, blob, [docId, imageId])
+  // Note: `indexeddbshim` can't serialize a Node.js Blob, so we store the type independently
+  db.put(imagesStore, {type, data}, [docId, imageId])
 }
 
 function docKeyRange(docId) {
