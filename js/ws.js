@@ -1,4 +1,5 @@
 import store from './store'
+import image from './image'
 
 export default {
   init, send
@@ -29,11 +30,12 @@ function init(_docId, _messageHandler) {
 
 /**
  * Sends a message to the server.
- * If only `message` is given a *text* frame is sent. If `blob` is given as well a *binary*
- * frame is sent, consisting of both the message and the blob.
+ * If only `message` is given a *text* frame is sent.
+ * If `blob` is given too, both the message and the blob are packed together and sent as one 
+ * *binary* frame.
  *
- * @param   message   will be serialized as JSON.
- * @param   blob      optional, will be sent together with message as one binary frame.
+ * @param   message   mandatory, will be serialized as JSON.
+ * @param   blob      optional, will be sent together with the message as one binary frame.
  */
 async function send(message, blob) {
   await ready
@@ -68,9 +70,9 @@ function connect() {
     DEV && console.log('🔸 ws.onopen')
     resolve()
     startHeartbeat()
-    // initial synchronization: send full document ### TODO: send images
-    const doc = await store.getDoc(docId)
-    send(doc)
+    // synchronization: send full document initially
+    send(await store.getDoc(docId))
+    sendAllImages(docId)
   }
   // Note: for text/binary messages the browser's WebSocket passes String/Blob respectively.
   // A binary message as sent by DM6 Elm relay server has 3 parts: 1) a 16-bit field: length
@@ -105,6 +107,16 @@ function connect() {
   ws.onerror = e => {
     DEV && console.warn('🔸 ws.onerror', e)
   }
+}
+
+async function sendAllImages(docId) {
+  const keys = await image.getAllKeys(docId)
+  console.log('🔸 ws.sendAllImages: %d', keys.length)
+  keys.forEach(async ([docId, imageId]) => {
+    const blob = await image.get(docId, imageId)
+    const env = {kind: 'img', imageId, type: blob.type}
+    send(env, blob)
+  })
 }
 
 function startHeartbeat() {

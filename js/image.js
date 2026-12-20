@@ -3,7 +3,7 @@ import { docKeyRange } from './store'
 import { u8 } from './util'
 
 export default {
-  init, upgrade, getAllImageKeys, fetchImage, storeImage, resolveImage
+  init, upgrade, getAllKeys, get, store, resolve
 }
 
 let dbPromise
@@ -34,8 +34,8 @@ function setupImagePickerPort(app) {
     const topicId = input.dataset.topicId
     const imageId = input.dataset.imageId
     app.ports.onImageFilePicked.send({topicId, imageId})
-    storeImage(docId, imageId, blob)    // don't need to wait for completion
-    resolveImage(imageId, blob, app)
+    store(docId, imageId, blob)         // don't need to wait for completion
+    resolve(imageId, blob, app)
     ws.send({kind: 'img', imageId, type: blob.type}, blob)
   })
   document.body.appendChild(input)
@@ -61,37 +61,45 @@ function upgrade(db) {
   db.createObjectStore(imagesStore)
 }
 
-// Returns a promise resolved once storage is complete
-async function storeImage(docId, imageId, blob) {
-  console.log('🔸 image.storeImage', imageId, blob)
+/**
+ * Returns a promise resolved once storage is complete.
+ */
+async function store(docId, imageId, blob) {
+  console.log('🔸 image.store', imageId, blob)
   const db = await dbPromise
   return db.put(imagesStore, blob, [docId, imageId])
 }
 
 async function resolveAllImages(docId, app) {   // TODO: resolve selectively
-  const keys = await getAllImageKeys(docId)
+  const keys = await getAllKeys(docId)
   console.log('🔸 image.resolveAllImages', keys)
   keys.forEach(async ([docId, imageId]) => {
-    const blob = await fetchImage(docId, imageId)
-    resolveImage(imageId, blob, app)
+    const blob = await get(docId, imageId)
+    resolve(imageId, blob, app)
   })
 }
 
-// Returns a promise for an image blob
-async function fetchImage(docId, imageId) {
+/**
+ * Returns a promise for an image Blob. It's type is the image's MIME type.
+ */
+async function get(docId, imageId) {
   const db = await dbPromise
   return db.get(imagesStore, [docId, imageId])
 }
 
-// Returns an array of [docId, imageId] arrays
-async function getAllImageKeys(docId) {
+/**
+ * Returns an array of [docId, imageId] arrays.
+ */
+async function getAllKeys(docId) {
   const range = docKeyRange(docId)
   const db = await dbPromise
   return db.getAllKeys(imagesStore, range)
 }
 
-// Sends a (imageId, blobURL) tupel through the "onImageUrlResolved" port
-function resolveImage(imageId, blob, app) {
+/**
+ * Sends a (imageId, blobURL) tupel through the `onImageUrlResolved` port.
+ */
+function resolve(imageId, blob, app) {
   app.ports.onImageUrlResolved.send(
     [imageId, URL.createObjectURL(blob)]
   )

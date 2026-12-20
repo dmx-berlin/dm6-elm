@@ -145,8 +145,8 @@ function messageHandler(env, binary) {
   } else if (env.kind === 'img') {
     const imageId = env.imageId
     const blob = new Blob([binary], {type: env.type})
-    image.storeImage(docId, imageId, blob)
-    image.resolveImage(imageId, blob, app)
+    image.store(docId, imageId, blob)
+    image.resolve(imageId, blob, app)
   } else {
     throw `❌ Invalid incoming message (kind="${env.kind}")`
   }

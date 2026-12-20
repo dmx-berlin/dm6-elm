@@ -27,7 +27,7 @@ function setupImportPort(app) {
     await store.put(docId, meta.docState, content.doc)
     await Promise.all(
       content.images.map(
-        ({id, blob}) => image.storeImage(docId, id, blob)   // TODO: create single tx?
+        ({id, blob}) => image.store(docId, id, blob)   // TODO: create single tx?
       )
     )
     setHash(docId)
@@ -112,7 +112,7 @@ async function createZip(docId) {
 // Loads all images of a doc and transforms them into {filename: imageU8} object,
 // ready for being zipped. Returns a promise for that object.
 async function imagesToZip(docId) {
-  const keys = await image.getAllImageKeys(docId)
+  const keys = await image.getAllKeys(docId)
   const files = await Promise.all(
     keys.map(imageToZipEntry)
   )
@@ -126,7 +126,7 @@ async function imagesToZip(docId) {
 }
 
 async function imageToZipEntry([docId, imageId]) {
-  const blob = await image.fetchImage(docId, imageId)
+  const blob = await image.get(docId, imageId)
   const filename = imageId + '.' + mimeToExt(blob.type)
   console.log('🔸 zip.imageToZipEntry', blob.type, '->', filename)
   return [filename, await u8(blob)]

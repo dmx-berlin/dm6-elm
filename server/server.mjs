@@ -62,7 +62,7 @@ wss.on('connection', async (socket, request) => {
     console.log(`🔸 Peer disconnected (${wss.clients.size} total)`)
   })
 
-  // synchronization: initial full document push
+  // synchronization: push full document initially
   initialPush(socket)
 })
 
@@ -128,7 +128,7 @@ async function pushAllImages(socket) {
     const env = {kind: 'img', imageId, type: blob.type}
     const jsonStr = JSON.stringify(env)
     const header = Uint16Array.of(jsonStr.length)
-    console.log('    %s %s', imageId, env.type)
+    console.log('      %s %s', imageId, env.type)
     socket.send(new Blob([header, jsonStr, blob]))
   })
 }

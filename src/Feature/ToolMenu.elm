@@ -163,7 +163,7 @@ viewDocumentToolbar =
     [ viewIconButton "Edit Name" "edit-3" 20 ToolDef.EnterEdit False NoOp []
     , viewIconButton "Share" "share" 20 ToolDef.Share False NoOp []
     , viewIconButton "Delete" "trash" 20 ToolDef.DeleteDoc False NoOp []
-    , viewIconButton "Export" "log-out" 20 ToolDef.Export False NoOp []
+    , viewIconButton "Export" "save" 20 ToolDef.Export False NoOp []
     ]
 
 
