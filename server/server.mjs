@@ -17,7 +17,7 @@ const imagesStore = 'images'
 
 const dbPromise = openDB(dbName, 1, {
   upgrade(db) {
-    console.log('🔸 Creating object stores "%s", "%s"', docsStore, imagesStore)
+    console.log('🔷 Creating object stores "%s", "%s"', docsStore, imagesStore)
     db.createObjectStore(docsStore)
     db.createObjectStore(imagesStore)
   }
@@ -33,7 +33,7 @@ const wss = new WebSocketServer({server})
 
 wss.on('connection', async (socket, request) => {
   const docId = new URL(request.url, 'http://localhost').searchParams.get('docId')
-  console.log(`🔸 Peer connected (${wss.clients.size} total)`, docId)
+  console.log(`🔷 Peer connected (${wss.clients.size} total)`, docId)
 
   socket.docId = docId                // associate socket with document
 
@@ -59,7 +59,7 @@ wss.on('connection', async (socket, request) => {
   })
 
   socket.on('close', () => {
-    console.log(`🔸 Peer disconnected (${wss.clients.size} total)`)
+    console.log(`🔷 Peer disconnected (${wss.clients.size} total)`)
   })
 
   // synchronization: push full document initially

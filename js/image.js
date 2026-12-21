@@ -3,7 +3,7 @@ import { docKeyRange } from './store'
 import { u8 } from './util'
 
 export default {
-  init, upgrade, getAllKeys, get, store, resolve
+  init, upgrade, getAllKeys, get, store, resolve, deleteDoc
 }
 
 let dbPromise
@@ -103,4 +103,14 @@ function resolve(imageId, blob, app) {
   app.ports.onImageUrlResolved.send(
     [imageId, URL.createObjectURL(blob)]
   )
+}
+
+async function deleteDoc(docId) {
+  console.log('🔸 image.deleteDoc', docId)
+  const db = await dbPromise
+  const tx = db.transaction(imagesStore, 'readwrite')
+  const keys = await tx.store.getAllKeys(docKeyRange(docId))
+  keys.forEach(key => {
+    tx.store.delete(key)
+  })
 }

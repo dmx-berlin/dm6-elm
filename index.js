@@ -90,6 +90,7 @@ app.ports.shareDoc.subscribe(docId => {
 app.ports.deleteDoc.subscribe(async docId => {
   store.deleteMeta(docId)
   store.deleteDoc(docId)
+  image.deleteDoc(docId)
   const docList = await store.getDocList()
   console.log('------->', docList)
   if (docList.length) {
@@ -109,7 +110,7 @@ function newDoc() {
 
 function showToast() {
   const toast = document.createElement('div')
-  toast.textContent = 'Copied!'
+  toast.textContent = 'URL copied!'
   Object.assign(toast.style, {
     position: 'absolute',
     top: '92px',
