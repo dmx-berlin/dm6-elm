@@ -133,11 +133,27 @@ let docId     // TODO: revise?
 
 app.ports.initWebsocket.subscribe(_docId => {
   docId = _docId
-  ws.init(_docId, messageHandler)
+  ws.init(_docId, initialSync, handleMessage)
 })
 
+async function initialSync(docId) {
+  // send full document including images
+  ws.send(await store.getDoc(docId))
+  sendAllImages(docId)
+}
+
+async function sendAllImages(docId) {
+  const keys = await image.getAllKeys(docId)
+  console.log('🔸 sendAllImages: %d', keys.length)
+  keys.forEach(async ([docId, imageId]) => {
+    const blob = await image.get(docId, imageId)
+    const env = {kind: 'img', imageId, type: blob.type}
+    ws.send(env, blob)
+  })
+}
+
 // `binary`: only passed for messages with a binary part, `Uint8Array`
-function messageHandler(env, binary) {
+function handleMessage(env, binary) {
   if (env.kind === 'ops') {
     app.ports.incoming.send(env)
   } else if (env.kind === 'doc') {

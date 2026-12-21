@@ -1,6 +1,3 @@
-import store from './store'
-import image from './image'
-
 export default {
   init, send
 }
@@ -18,11 +15,13 @@ const ready = new Promise((_resolve, reject) => {   // ### FIXME: unset on close
 
 let ws
 let docId
+let openHandler
 let messageHandler
 let heartbeatTimer
 
-function init(_docId, _messageHandler) {
+function init(_docId, _openHandler, _messageHandler) {
   docId = _docId
+  openHandler = _openHandler
   messageHandler = _messageHandler
   document.addEventListener('visibilitychange', onVisibilityChange)
   connect()
@@ -70,9 +69,7 @@ function connect() {
     DEV && console.log('🔸 ws.onopen')
     resolve()
     startHeartbeat()
-    // synchronization: send full document initially
-    send(await store.getDoc(docId))
-    sendAllImages(docId)
+    openHandler(docId)
   }
   // Note: for text/binary messages the browser's WebSocket passes String/Blob respectively.
   // A binary message as sent by DM6 Elm relay server has 3 parts: 1) a 16-bit field: length
@@ -107,16 +104,6 @@ function connect() {
   ws.onerror = e => {
     DEV && console.warn('🔸 ws.onerror', e)
   }
-}
-
-async function sendAllImages(docId) {
-  const keys = await image.getAllKeys(docId)
-  console.log('🔸 ws.sendAllImages: %d', keys.length)
-  keys.forEach(async ([docId, imageId]) => {
-    const blob = await image.get(docId, imageId)
-    const env = {kind: 'img', imageId, type: blob.type}
-    send(env, blob)
-  })
 }
 
 function startHeartbeat() {
