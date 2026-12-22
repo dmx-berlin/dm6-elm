@@ -1,6 +1,4 @@
-export default {
-  init, send
-}
+export default { init, send }
 
 const HOST = '127.0.0.1'
 const PORT = 8080
@@ -13,11 +11,20 @@ const ready = new Promise((_resolve, reject) => {   // ### FIXME: unset on close
   resolve = _resolve
 })
 
-let ws
 let docId
 let openHandler
 let messageHandler
+//
+let ws
 let heartbeatTimer
+//
+// auto-reconnect
+const MIN_DELAY = 1
+const MAX_DELAY = 32
+let disableReconnect = false    // intentional close (true) / unexpected close (false)
+let reconnectTimer              // a scheduled reconnect, used for cancellation
+let delay                       // reconnect delay in seconds, doubled with every attempt
+resetDelay()
 
 function init(_docId, _openHandler, _messageHandler) {
   docId = _docId
@@ -53,9 +60,12 @@ async function send(message, blob) {
 function onVisibilityChange() {
   DEV && console.log('🔸 ws.onVisibilityChange', document.visibilityState, new Date())
   if (document.visibilityState === 'hidden') {
-    // mobile browsers often kill background sockets anyway
+    // don't use any resources when in background
+    clearTimeout(reconnectTimer)    // cancel an already scheduled reconnect
+    disableReconnect = true         // disable auto-reconnect for this intentional close
     close()
   } else {
+    disableReconnect = false
     connect()
   }
 }
@@ -70,6 +80,7 @@ function connect() {
     resolve()
     startHeartbeat()
     openHandler(docId)
+    resetDelay()
   }
   // Note: for text/binary messages the browser's WebSocket passes String/Blob respectively.
   // A binary message as sent by DM6 Elm relay server has 3 parts: 1) a 16-bit field: length
@@ -98,12 +109,33 @@ function connect() {
     messageHandler(env, binary)
   }
   ws.onclose = e => {
-    DEV && console.log('🔸 ws.onclose, reason:', e.reason)
+    DEV && console.log('🔸 ws.onclose, reason: %s', e.reason)
     cleanup()
+    reconnect()
   }
   ws.onerror = e => {
-    DEV && console.warn('🔸 ws.onerror', e)
+    DEV && console.warn('🔸 ws.onerror, readyState: %d', e.target.readyState)
   }
+}
+
+/**
+ * Schedules a reconnect, unless disabled.
+ */
+function reconnect() {
+  if (disableReconnect) {
+    DEV && console.log('🔸 ws.reconnect disabled')
+  } else {
+    if (delay < MAX_DELAY) {
+      delay = 2 * delay
+    }
+    const _delay = delay * Math.random()    // add jitter
+    DEV && console.log('🔸 ws.reconnect in %s seconds ...', _delay.toFixed(1))
+    reconnectTimer = setTimeout(connect, 1000 * _delay)
+  }
+}
+
+function resetDelay() {
+  delay = MIN_DELAY
 }
 
 function startHeartbeat() {
