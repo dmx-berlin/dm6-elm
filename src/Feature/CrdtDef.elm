@@ -2,7 +2,6 @@ module Feature.CrdtDef exposing (Model, Msg(..), empty, init, initDoc, refs,
   topicIconRef, topicTextRef, topicViewSizeRef, topicEditorSizeRef, topicAssocIdsRef,
   boxTopicsRef, expansionRef, boxRendererRef, itemSetItemsRef)
 
-import Console
 import DocModel exposing (DocModel)
 import Feature.CrdtBase exposing (..)
 import ModelBase exposing (..)

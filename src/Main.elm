@@ -135,6 +135,7 @@ init (launchState, hash, idPool) =
       (Error ("Decoding LaunchState failed: " ++ D.errorToString e), Cmd.none)
 
 
+-- The commands for the "1️⃣ Local doc" case
 initCmd : String -> Model -> Outcome
 initCmd hash model =
   let
@@ -144,28 +145,37 @@ initCmd hash model =
     |> Model.cmd (storeLastDocId docId)
     |> Model.mergeCmd (initWebsocket docId)
     |> Model.mergeCmd (modelReady ())
+    |> Model.mapMerge restoreViewport
     |> Outcome.mapper (Nav.init hash)
 
 
+-- The commands for the "3️⃣ Empty doc" case
 emptyCmd : String -> Model -> Outcome
 emptyCmd hash model =
   model
     |> initCmd hash
-    -- Store just created empty doc, override Nav.init directive (NoStore).
+    -- Store just created empty doc, override Nav.init directive (possibly NoStore).
     -- For sending rely on WebSocket handshake ("initial send").
     -- ### FIXME: store/fetch-send synchronization?
     |> Outcome.mapDir (always (Directives StoreOnly NoUndo))
 
 
+-- The commands for the "2️⃣ Remote doc" case
 remoteCmd : String -> Model -> Outcome
 remoteCmd hash model =
   model
     |> Nav.init hash
     |> Outcome.mergeCmd (storeLastDocId (fromDocId model.docId))
     |> Outcome.mergeCmd (modelReady ())
-    -- Store just received doc, override Nav.init directive (NoStore).
+    |> Outcome.with restoreViewport
+    -- Store just received doc, override Nav.init directive (possibly NoStore).
     -- Sending to server not required as just received from server.
     |> Outcome.mapDir (always (Directives StoreOnly NoUndo))
+
+
+restoreViewport : Model -> Cmd Msg
+restoreViewport =
+  TopicMap.restoreViewport -- ### TODO: make it a hook, or move "scroll" field to Box type
 
 
 {- Creates initial Model from database content.

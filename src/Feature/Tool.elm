@@ -26,7 +26,7 @@ import Topic
 import TopicMap.TopicMap as TopicMap
 
 import Html exposing (Html, div, text, button, select, option)
-import Html.Attributes exposing (class, style, title, value, disabled)
+import Html.Attributes exposing (style, value)
 import Html.Events exposing (onClick, on, targetValue)
 import Json.Decode as D
 import String exposing (fromInt)

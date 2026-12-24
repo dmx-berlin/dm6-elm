@@ -23,7 +23,7 @@ const MIN_DELAY = 1
 const MAX_DELAY = 32
 let disableReconnect = false    // intentional close (true) / unexpected close (false)
 let reconnectTimer              // a scheduled reconnect, used for cancellation
-let delay                       // reconnect delay in seconds, doubled with every attempt
+let delay                       // reconnect delay in seconds, doubled with each attempt
 resetDelay()
 
 function init(_docId, _openHandler, _messageHandler) {

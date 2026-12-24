@@ -1,8 +1,8 @@
-port module Feature.Crdt exposing (update, sub, encodeDoc, encodeDelta, decodeDoc, decodeDelta,
-  setName, setRootBoxId, createTopic, setTopicIcon, setTopicText, setTopicViewSize,
-  setTopicEditorSize, removeAssocId, deleteTopic, createAssoc, deleteAssoc, createBox,
-  createItemSet, addToItemSet, removeFromItemSet, addBoxTopic, setExpansion, setBoxRenderer,
-  markUndoSingle, markUndoBegin, markUndoEnd, undo, redo, canUndo, canRedo, editResult)
+port module Feature.Crdt exposing (update, sub, encodeDelta, decodeDoc, decodeDelta, setName,
+  setRootBoxId, createTopic, setTopicIcon, setTopicText, setTopicViewSize, setTopicEditorSize,
+  removeAssocId, deleteTopic, createAssoc, deleteAssoc, createBox, createItemSet, addToItemSet,
+  removeFromItemSet, addBoxTopic, setExpansion, setBoxRenderer, markUndoSingle, markUndoBegin,
+  markUndoEnd, undo, redo, canUndo, canRedo, editResult)
 
 import Console
 import DocModel exposing (DocModel)
@@ -50,11 +50,6 @@ update msg {model} =
 
 
 -- SYNCING / MERGING
-
-
-encodeDoc : Doc DocModel -> E.Value
-encodeDoc doc =
-  Doc.encode doc
 
 
 encodeDelta : Model -> (E.Value, Model)

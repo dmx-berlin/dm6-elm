@@ -1,5 +1,5 @@
 module Model exposing (Model, Msg(..), LocalDocState, empty, init, setBoxId, sendMessage, cmd,
-  with, map, mergeCmd)
+  with, map, mergeCmd, mapMerge)
 
 import DocModel exposing (DocModel)
 import ModelBase exposing (..)
@@ -167,7 +167,6 @@ mergeCmd cmd__ (model, cmd_) =
   (model, Cmd.batch [cmd_, cmd__])
 
 
--- not used
 mapMerge : (Model -> Cmd Msg) -> (Model, Cmd Msg) -> (Model, Cmd Msg)
 mapMerge toCmd ((model, _) as mct) =
   mergeCmd (toCmd model) mct

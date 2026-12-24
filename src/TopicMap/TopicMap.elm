@@ -1,6 +1,6 @@
 module TopicMap.TopicMap exposing (defaultContent, init, allMapTopics, topicPos, placeRandomly,
   updateTopicPosWith, mapTopicOrNothing, assocGeometry, placeTopicAt, initLimboMapTopic,
-  initTopicPos, hasMapTopic, fullscreen, lookup, setTopicPos, setRect, setScroll,
+  initTopicPos, hasMapTopic, restoreViewport, lookup, setTopicPos, setRect, setScroll,
   revelationBoxId, revelationBoxPath, landingTarget, toLocalPos, toLocalModelPos, effectivePos,
   effectivePosFor, effectiveRect)
 
@@ -21,8 +21,10 @@ import TopicMap.TopicMapDef as TopicMapDef exposing (TopicMap, MapTopic, DragSta
 import Crdt
 import Crdt.Edit as Edit
 
+import Browser.Dom as Dom
 import Dict exposing (Dict)
 import Random
+import Task
 
 
 
@@ -290,6 +292,25 @@ hasMapTopic topicId boxId model =
         |> Dict.member (toTopicId topicId)
     Nothing ->
       Console.fail "TopicMap.TopicMap.hasMapTopic" topicId False
+
+
+restoreViewport : Model -> Cmd Msg
+restoreViewport model =
+  case fullscreen model of
+    Just topicMap ->
+      let
+        _ = Console.info "TopicMap.View.restoreViewport" topicMap.scroll
+      in
+      Dom.setViewportOf "main" (toFloat topicMap.scroll.x) (toFloat topicMap.scroll.y)
+        |> Task.attempt
+          (\result ->
+            case result of
+              Ok () -> Model.NoOp
+              Err e ->
+                Console.logError "TopicMap.View.restoreViewport" (Console.toString e) Model.NoOp
+          )
+    Nothing ->
+      Console.fail "TopicMap.View.restoreViewport" model.boxId Cmd.none
 
 
 {-| Logs an error if TopicMap is missing.
