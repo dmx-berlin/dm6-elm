@@ -1,6 +1,7 @@
 {
   "dependencies": {
-    "indexeddbshim": "^19.0.8",
-    "ws": "^8.23.0"
+    "idb": "^8.0.4",
+    "indexeddbshim": "^19.0.10",
+    "ws": "^8.23.4"
   }
 }

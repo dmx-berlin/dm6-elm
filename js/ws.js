@@ -7,7 +7,7 @@ const HEARTBEAT_INTERVAL = 25 * 1000     // 25s
 const DEV = true
 
 let resolve
-const ready = new Promise((_resolve, reject) => {   // ### FIXME: unset on close
+const ready = new Promise((_resolve, reject) => {     // ### TODO: renew promise on close?
   resolve = _resolve
 })
 
@@ -19,9 +19,9 @@ let ws
 let heartbeatTimer
 //
 // auto-reconnect
-const MIN_DELAY = 1
-const MAX_DELAY = 32
-let disableReconnect = false    // intentional close (true) / unexpected close (false)
+const MIN_DELAY = 1             // in seconds
+const MAX_DELAY = 32            // in seconds
+let disableReconnect = false    // unexpected close (false) / intentional close (true)
 let reconnectTimer              // a scheduled reconnect, used for cancellation
 let delay                       // reconnect delay in seconds, doubled with each attempt
 resetDelay()
