@@ -8,12 +8,15 @@ import setGlobalVars from 'indexeddbshim/src/node.js'
 
 /* IndexedDB */
 
-globalThis.location = {origin: 'dmx.berlin'}  // IndexedDB relies on `location` for security
-setGlobalVars()                               // defines global `indexedDB` variable, for `idb`
-
+const dbDir = process.env.DB_DIR
 const dbName = 'dm6-elm'
 const docsStore = 'docs'
 const imagesStore = 'images'
+
+globalThis.location = {origin: 'dmx.berlin'}  // IndexedDB relies on `location` for security
+setGlobalVars(globalThis, {                   // defines global `indexedDB` variable, for `idb`
+  databaseBasePath: dbDir                     // defaults to current working dir if undefined
+})
 
 const dbPromise = openDB(dbName, 1, {
   upgrade(db) {
@@ -25,9 +28,8 @@ const dbPromise = openDB(dbName, 1, {
 
 /* WebSocketServer */
 
-const PORT = process.env.PORT || 8080
-const HOST = '127.0.0.1'
-
+const port = process.env.PORT || 8080
+const host = '127.0.0.1'
 const server = createServer()
 const wss = new WebSocketServer({server})
 
@@ -66,8 +68,9 @@ wss.on('connection', async (socket, request) => {
   initialPush(socket)
 })
 
-server.listen(PORT, HOST, () => {
-  console.log(`dm6-elm relay server listening on ws://${HOST}:${PORT}`)
+server.listen(port, host, () => {
+  console.log('🔷 dm6-elm relay server listening on ws://%s:%d', host, port)
+  console.log('🔷 database files are stored in %s', dbDir || process.cwd())
 })
 
 // env: the message envelope, a {kind, ...} Object.
