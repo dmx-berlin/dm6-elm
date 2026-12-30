@@ -2,7 +2,7 @@ export default { init, send }
 
 const HEARTBEAT_INTERVAL = 25 * 1000    // interval between pings, 25s
 const PORT = 8080                       // websocket port on dev machine
-const LOG = true                        // switch console logging
+const LOG = false                        // switch console logging
 
 let resolve
 const ready = new Promise((_resolve, reject) => {     // ### TODO: renew promise on close?

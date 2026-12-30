@@ -27,7 +27,7 @@ view model =
           ]
           ++ menuStyle
         )
-        [ div headingStyle [ text "Instances" ]
+        [ div headingStyle [ text "Documents" ]
         , viewDocList model
         , viewDocumentToolbar
         , div

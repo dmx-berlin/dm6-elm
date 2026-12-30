@@ -110,7 +110,7 @@ function newDoc() {
 
 function showToast() {
   const toast = document.createElement('div')
-  toast.textContent = 'URL copied!'
+  toast.textContent = 'URL copied'
   Object.assign(toast.style, {
     position: 'absolute',
     top: '92px',

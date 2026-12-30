@@ -234,7 +234,7 @@ emptyModel replicaId docList idPool =
     docId_ :: rootId :: pool ->
       let
         docId = DocId ("d-" ++ docId_)
-        docName = "Instance " ++ fromInt (List.length docList + 1)
+        docName = "Document " ++ fromInt (List.length docList + 1)
         docInfo = DocInfo docId docName
         rootBoxId = BoxId (TopicId rootId)
         _ = Console.info "Main.emptyModel"

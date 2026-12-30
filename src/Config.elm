@@ -8,7 +8,7 @@ import ModelBase exposing (Point, Size, Rectangle)
 
 
 rootBoxName = "DM6 Elm"
-version = "0.6-SNAPSHOT"
+version = "0.6"
 date = "Dec 30, 2026"
 
 idPoolSize = 20

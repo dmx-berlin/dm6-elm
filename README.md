@@ -2,11 +2,34 @@
 
 ## Version History
 
+**0.6** -- Dec 30, 2026
+
+* Multi-device **synchronization**, multi-user **collaboration**, both asynchronous and realtime
+* Utilizes [@gampleman](https://github.com/gampleman)'s wonderful `elm-crdt` library. A CRDT (Conflict-free Replicated Data Type) is a data structure for distributed systems that lets multiple devices edit data independently — even offline — and automatically merge back without creating merge conflicts.
+    * The entirety of a DM6 Elm "home map" along with all its nested content, including images, is now called a *document* and is addressed by the means of a *Document URL*
+    * Opening a document URL on another device will connect the devices so that subsequent edits will be synced between them. This works for any number of devices.
+    * Sharing a document URL with other person(s) allow working on that document collaboratively.
+    * **No user accounts required**. A document URL acts as a secret. A user grants access to a document by sharing the URL e.g. via mail or messenger. A document URL is not guessable and never visually exposed by the browser.
+    * **Multi-document** support. By creating individual documents and deliberately share (or don't share) their URLs the user effectively creates **access realms** (e.g. private, group A, group B).
+    * Every user's browser remembers which documents are known to her, and she can switch between them quickly.
+* Available document commands:
+    * New document
+    * Rename document
+    * Switch between documents
+    * Share (copies document URL to clipboard)
+    * Delete document
+    * Export document as a zip file, consisting of both full content (JSON) and all its image files. As a backup or to import into another installation.
+    * Import a zip file (as created by export)
+* A custom **relay server** manages document synchronization
+    * DM6 Elm is fully functional when offline. **No internet connection required**. Your documents are editable offline. If the internet comes back the relay server sends 1) your document edits to your collaborator(s), and 2) merges their changes with your documents.
+    * The relay server is a <200 lines server-side Node.js application, located in the repo's `server` directory.
+* **No installation required**. Launch DM6 Elm directly from https://app.dmx.berlin, then internet can be dropped.
+
 **0.5** -- Jul 24, 2026
 
 * Major refactoring towards a **compile-time plugin architecture**
     * Plugins can provide additional box renderers (besides the default `TopicMap` renderer)
-    * New renderer inlcuded: `TopicList`
+    * New renderer included: `TopicList`
         * Hierarchical topic lists
         * Both, topic order and nesting structure are adjustable by drag'n'drop
         * Existing toolbar commands are applicable (Create, Edit, Remove, Delete, Fullscreen, ...)
@@ -138,4 +161,4 @@ Project begin -- Jun 11, 2025
 
 ---
 Jörg Richter  
-Jul 24, 2026
+Dec 30, 2026
