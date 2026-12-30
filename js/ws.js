@@ -1,10 +1,8 @@
 export default { init, send }
 
-const HOST = '127.0.0.1'
-const PORT = 8080
-const URL = `ws://${HOST}:${PORT}`
-const HEARTBEAT_INTERVAL = 25 * 1000     // 25s
-const DEV = true
+const HEARTBEAT_INTERVAL = 25 * 1000    // interval between pings, 25s
+const PORT = 8080                       // websocket port on dev machine
+const LOG = true                        // switch console logging
 
 let resolve
 const ready = new Promise((_resolve, reject) => {     // ### TODO: renew promise on close?
@@ -45,7 +43,7 @@ function init(_docId, _openHandler, _messageHandler) {
  */
 async function send(message, blob) {
   await ready
-  DEV && console.log('🔸 ws.send', message)
+  LOG && console.log('🔸 ws.send', message)
   const jsonStr = JSON.stringify(message)
   let env
   if (blob) {
@@ -58,7 +56,7 @@ async function send(message, blob) {
 }
 
 function onVisibilityChange() {
-  DEV && console.log('🔸 ws.onVisibilityChange', document.visibilityState, new Date())
+  LOG && console.log('🔸 ws.onVisibilityChange', document.visibilityState, new Date())
   if (document.visibilityState === 'hidden') {
     // don't use any resources when in background
     clearTimeout(reconnectTimer)    // cancel an already scheduled reconnect
@@ -71,12 +69,11 @@ function onVisibilityChange() {
 }
 
 function connect() {
-  const params = new URLSearchParams({docId})
-  const url = `${URL}?${params}`
-  DEV && console.log('🔸 ws.connect', url)
+  const url = wsUrl()
+  LOG && console.log('🔸 ws.connect', url)
   ws = new WebSocket(url)
   ws.onopen = async e => {
-    DEV && console.log('🔸 ws.onopen')
+    LOG && console.log('🔸 ws.onopen')
     resolve()
     startHeartbeat()
     openHandler(docId)
@@ -105,16 +102,16 @@ function connect() {
       jsonStr = e.data
     }
     const env = JSON.parse(jsonStr)
-    DEV && console.log('🔸 ws.onmessage', env)
+    LOG && console.log('🔸 ws.onmessage', env)
     messageHandler(env, binary)
   }
   ws.onclose = e => {
-    DEV && console.log('🔸 ws.onclose, reason: %s', e.reason)
+    LOG && console.log('🔸 ws.onclose, reason: %s', e.reason)
     cleanup()
     reconnect()
   }
   ws.onerror = e => {
-    DEV && console.warn('🔸 ws.onerror, readyState: %d', e.target.readyState)
+    LOG && console.warn('🔸 ws.onerror, readyState: %d', e.target.readyState)
   }
 }
 
@@ -123,15 +120,28 @@ function connect() {
  */
 function reconnect() {
   if (disableReconnect) {
-    DEV && console.log('🔸 ws.reconnect disabled')
+    LOG && console.log('🔸 ws.reconnect disabled')
   } else {
     if (delay < MAX_DELAY) {
       delay = 2 * delay
     }
     const _delay = delay * Math.random()    // add jitter
-    DEV && console.log('🔸 ws.reconnect in %s seconds ...', _delay.toFixed(1))
+    LOG && console.log('🔸 ws.reconnect in %s seconds ...', _delay.toFixed(1))
     reconnectTimer = setTimeout(connect, 1000 * _delay)
   }
+}
+
+function wsUrl() {
+  const { protocol, hostname } = location
+  let u
+  if (hostname === 'localhost') {
+    u = `ws://127.0.0.1:${PORT}`
+  } else {
+    const p = protocol === 'https:' ? 'wss:' : 'ws:'
+    u = `${p}//${hostname}/ws`
+  }
+  const params = new URLSearchParams({docId})
+  return `${u}?${params}`
 }
 
 function resetDelay() {
